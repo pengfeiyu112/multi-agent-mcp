@@ -1,0 +1,11 @@
+# 忽略所有日志文件
+*.log
+logs/
+
+# 忽略系统或环境配置文件（如果有）
+.env
+config.json
+
+# 忽略可能产生的临时文件
+.DS_Store
+node_modules/
