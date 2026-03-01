@@ -11,10 +11,10 @@
     @page { size: A4; margin: 10mm 12mm; }
     body { font-family: -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",Arial,sans-serif; color:#111; }
     .container { max-width: 860px; margin: 0 auto; }
-    .header { display:flex; justify-content: space-between; align-items:flex-start; gap:16px; }
+    .header { display:flex; justify-content: space-between; align-items:flex-start; gap:12px; }
     .name { font-size: 36px; font-weight: 800; letter-spacing: 1px; }
     .intent { margin-top: 6px; font-size: 17px; font-weight: 700; color:#1f4e79; }
-    .meta { font-size: 14px; line-height: 1.65; color:#222; }
+    .meta { font-size: 14px; line-height: 1.65; color:#222; position: relative; left: -10px; }
     .meta b { font-weight: 700; }
     .photo { width: 88px; height: 112px; border: 1px solid #ddd; border-radius: 6px; overflow:hidden; background:#f5f6f7; }
     .photo img { width:100%; height:100%; object-fit: cover; }
@@ -46,7 +46,8 @@
     <div class="header">
       <div>
         <div class="name">彭飞宇</div>
-        <div class="intent">求职意向：大模型应用开发实习生（Agent 应用开发）</div>
+        <div class="intent">求职意向：大模型应用开发实习生</div>
+        <div class="intent" style="margin-top:2px;">（Agent 应用开发）</div>
       </div>
       <div class="meta">
         <div><b>电话：</b>18826898131　　<b>年龄：</b>22岁</div>
