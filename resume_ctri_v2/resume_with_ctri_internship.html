@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>彭飞宇-简历（新增电信广东研究院实习）</title>
+  <style>
+    @page { size: A4; margin: 10mm 12mm; }
+    body { font-family: -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",Arial,sans-serif; color:#111; }
+    .container { max-width: 860px; margin: 0 auto; }
+    .header { display:flex; justify-content: space-between; align-items:flex-start; gap:16px; }
+    .name { font-size: 36px; font-weight: 800; letter-spacing: 1px; }
+    .intent { margin-top: 6px; font-size: 17px; font-weight: 700; color:#1f4e79; }
+    .meta { font-size: 14px; line-height: 1.65; color:#222; }
+    .meta b { font-weight: 700; }
+    .photo { width: 88px; height: 112px; border: 1px solid #ddd; border-radius: 6px; overflow:hidden; background:#f5f6f7; }
+    .photo img { width:100%; height:100%; object-fit: cover; }
+
+    h2 { margin: 16px 0 9px; padding: 6px 10px; background:#1f4e79; color:#fff; font-size: 17px; letter-spacing: 1px; }
+    .item { margin: 9px 0; }
+    .row { display:flex; justify-content: space-between; gap: 10px; }
+    .row .left { font-weight: 800; }
+    .row .right { white-space: nowrap; font-weight: 700; color:#333; }
+    .sub { margin-top: 4px; color:#222; font-size: 14px; line-height: 1.6; }
+    .bullets { margin: 6px 0 0; padding-left: 18px; }
+    .bullets li { margin: 4px 0; font-size: 14px; line-height: 1.55; }
+    .tech { margin-top: 6px; font-size: 13px; color:#444; }
+    .muted { color:#555; }
+    .tag { font-weight:700; }
+    .divider { border-top: 1px dashed #cfd6dd; margin: 10px 0 6px; }
+
+    /* 打印时压到一页（不改内容）：浏览器 PDF 导出也适用 */
+    @media print {
+      body { zoom: 0.86; }
+      h2 { margin: 14px 0 8px; }
+      .item { margin: 8px 0; }
+      .bullets li { margin: 3px 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <div class="name">彭飞宇</div>
+        <div class="intent">求职意向：大模型应用开发实习生（Agent 应用开发）</div>
+      </div>
+      <div class="meta">
+        <div><b>电话：</b>18826898131　　<b>年龄：</b>22岁</div>
+        <div><b>邮箱：</b>pengfeiyu111@163.com　　<b>学历：</b>研二在读</div>
+        <div><b>籍贯：</b>广东省东莞市　　<b>政治面貌：</b>中共党员</div>
+        <div><b>英语：</b>CET-6 566</div>
+      </div>
+      <div class="photo">
+        <img src="photo.jpg" alt="photo" style="object-position: 50% 15%;" onerror="this.style.display='none'"/>
+      </div>
+    </div>
+
+    <h2>教育背景</h2>
+    <div class="item">
+      <div class="row">
+        <div class="left">2024.09 - 至今　华南师范大学　计算机科学与技术　全日制硕士</div>
+      </div>
+      <div class="sub">研究方向：多模态、推荐系统、图神经网络；课程均分：85分/100分；研究生国家奖学金、研究生学业二等奖学金</div>
+    </div>
+    <div class="item">
+      <div class="row">
+        <div class="left">2020.09 - 2024.06　福建师范大学　软件工程　全日制本科</div>
+      </div>
+      <div class="sub">主修课程：软件体系结构与设计模式、Java EE框架与应用开发、高级数据库开发、数据结构、计算机网络、数据库原理与设计、操作系统、软件工程学、计算机组成原理；专业排名：前百分之30</div>
+    </div>
+
+    <h2>科研成果</h2>
+    <div class="item">
+      <div class="row">
+        <div class="left">ACM Multimedia 2025（计算机多媒体领域顶会）　CCF-A类会议　一作 | 已录用</div>
+      </div>
+      <div class="sub">
+        论文题目："Frequency-refined Graph Convolution Network with Cross-modal Wavelet Denoising for Recommendation"<br/>
+        成果概述：针对多模态推荐中广泛存在的特征噪声及静态融合问题，提出基于频域分析的去噪与自适应融合框架（FreRec），提升推荐精度与鲁棒性。<br/>
+        核心贡献：小波变换+图剪枝抑制噪声传播；用户行为引导的动态融合模块与双视图图卷积网络；在 Sports/Clothing 数据集 Recall@20 分别较次优模型提升 3.7%/3.4%。
+      </div>
+    </div>
+
+    <!-- 新增的实习经历板块（按你的要求：在这份简历基础上新增） -->
+    <h2>实习经历</h2>
+    <div class="item">
+      <div class="row">
+        <div class="left">2025.10 - 2025.12　中国电信广东研究院（广州）｜AI部门｜Agent 应用开发 / ChatBI 实习生</div>
+      </div>
+      <div class="sub"><span class="tag">项目：</span>企业级智能问数 ChatBI（基于 Vanna 二次开发，FastAPI + SSE + RAG + NL2SQL）</div>
+      <ul class="bullets">
+        <li><span class="tag">端到端落地：</span>实现 <b>自然语言提问 → Agent 自主决策（Tool Calling）→ NL2SQL → 自动执行 → 图表/表格渲染 → 生成结论</b> 的闭环，面向内部数据分析/运营场景交付可用系统。</li>
+        <li><span class="tag">训练中心/知识注入：</span>实现业务文档上传解析与切分入库、<b>SHOW CREATE TABLE</b> 一键注入 DDL、问题-SQL 对（Few-shot）录入，将领域知识沉淀为可复用 RAG 资产，降低字段/口径不一致导致的 SQL 幻觉。</li>
+        <li><span class="tag">可持久化 RAG 记忆：</span>接入 <b>ChromaDB</b> 存储 DDL/文档/QA；实现 <b>Ollama Embedding（bge-m3）适配 + L2 归一化</b>，支持离线/私有化部署与跨环境迁移。</li>
+        <li><span class="tag">评测与验证：</span>构建 <b>100 条 NL2SQL 用例集</b>（单表/多表 JOIN/聚合统计），对比大小模型与记忆机制；在该评测集上 <b>Qwen3 满血准确率 84%</b>；RAG 提升：<b>Qwen32B（量化版）无记忆 26% → 有记忆 41%（+15pp）</b>。</li>
+        <li><span class="tag">稳定性与可观测：</span>修复 Docker/异步 IO 下 SSE 刷新不及时导致“伪流式”问题；实现 LLM 调用全量 <b>JSONL 日志归档/去重</b>，用于定位 prompt 污染、上下文退化与工具调用失败。</li>
+      </ul>
+      <div class="tech"><span class="tag">技术栈：</span>FastAPI、SSE、RAG、ChromaDB、Ollama(bge-m3 Embedding)、NL2SQL、Tool Calling、Docker、Logging/Tracing、Evaluation</div>
+    </div>
+
+    <h2>项目经历</h2>
+    <div class="item">
+      <div class="row">
+        <div class="left">2025.07 - 2025.09　腾讯文档开放生态 MCP 与 Agent（2025 腾讯犀牛鸟开源计划）</div>
+      </div>
+      <div class="sub">
+        项目简介：基于腾讯文档开放生态平台构建 AI 智能文档处理系统，探索 MCP 标准化 AI 开放能力在文档领域的应用。个人独立开发，完成 MCP 服务开发 → Agent 构建 → Workflow 集成的端到端方案。<br/>
+        核心成果：实现 9 个核心工具接口，支持 Word/Excel/PDF 等 8 种格式；对话式交互（@文档名+问题）驱动问答与分析；实现动态工具检测、智能上下文管理等关键功能；获“优秀学生”荣誉证书。<br/>
+        主要技术栈：Python、FastMCP、RAG 架构、向量数据库、PaddleOCR、异步编程
+      </div>
+    </div>
+
+    <h2>个人荣誉</h2>
+    <div class="item sub">
+      腾讯犀牛鸟开源人才培养计划“优秀学生”称号、研究生国家奖学金、研究生学业二等奖学金、优秀学生干部称号、团学新媒体工作先进个人称号、优秀志愿者称号
+    </div>
+  </div>
+</body>
+</html>
