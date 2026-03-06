@@ -1,0 +1,593 @@
+#!/usr/bin/env python3
+"""
+标准MCP智能文档处理客户端
+
+基于标准MCP协议的智能文档处理客户端，实现真正的LLM驱动工作流程：
+用户 → LLM → 工具选择 → 工具执行 → LLM处理 → 智能回答
+
+主要特点：
+- 自然语言交互：@文档名，请问这个文档讲了什么？
+- LLM自主工具选择：根据用户需求自动选择合适的MCP工具
+- 智能结果处理：LLM对工具结果进行加工和优化
+- 上下文理解：支持复杂的多步骤文档处理需求
+"""
+
+import asyncio
+import os
+import json
+import re
+from datetime import datetime
+from typing import Optional, List, Dict, Any, Tuple
+
+# 第三方库
+from dotenv import load_dotenv
+from openai import OpenAI
+from fastmcp import Client
+
+# 加载环境变量
+load_dotenv()
+
+class StandardMCPDocumentClient:
+    """标准MCP智能文档处理客户端
+    
+    实现真正的MCP工作流程：用户自然语言 → LLM理解 → 工具调用 → 智能回答
+    """
+
+    def __init__(self):
+        """初始化客户端"""
+        # 配置LLM客户端
+        self.openai_api_key = os.getenv("DASHSCOPE_API_KEY")
+        self.base_url = os.getenv("BASE_URL")
+
+        # 添加对话上下文管理
+        self.last_processed_document = None  # 最后处理的文档
+        
+        if self.openai_api_key and self.base_url:
+            self.llm_client = OpenAI(
+                api_key=self.openai_api_key,
+                base_url=self.base_url
+            )
+            print("✅ LLM客户端初始化成功")
+        else:
+            self.llm_client = None
+            print("❌ 未配置LLM API，系统无法正常工作")
+            raise ValueError("必须配置DASHSCOPE_API_KEY和BASE_URL")
+
+        # FastMCP客户端
+        self.mcp_client: Optional[Client] = None
+        self.available_tools = []
+        self.available_resources = []
+        self.available_prompts = []
+        
+        # 系统提示词
+        self.system_prompt = self._build_system_prompt()
+
+    def _build_system_prompt(self) -> str:
+        """构建系统提示词"""
+        return """你是一个智能文档处理助手，基于MCP协议工作。你的任务是理解用户的自然语言需求，自主选择合适的工具来完成文档处理任务。
+
+## 🔧 可用工具说明
+
+### 📄 文档处理工具
+- `parse_document(file_path)`: 解析文档内容（PDF、Word、Excel等）
+- `intelligent_analysis(file_path)`: 对文档进行AI智能分析
+- `ask_document(question)`: 基于已解析文档进行问答
+- `batch_intelligent_analysis(folder_path)`: 批量分析文件夹中的文档
+- `get_document_info(file_path)`: 获取文档基本信息
+
+### 📊 系统查询工具
+- `list_supported_formats()`: 查看支持的文档格式
+- `get_vector_stats()`: 查看向量数据库统计信息
+
+### 📚 资源访问
+- `@documents/library`: 查看文档库概览
+- `@documents/parsed/{document_name}`: 查看特定文档解析结果
+
+### 💡 提示模板
+- `generate_document_analysis_prompt`: 生成文档分析提示
+- `generate_qa_optimization_prompt`: 生成问答优化提示
+
+## 🎯 工作流程
+
+1. **理解用户需求**: 分析用户的自然语言输入
+2. **制定执行计划**: 确定需要调用哪些工具，按什么顺序
+3. **执行工具调用**: 调用MCP工具获取数据
+4. **处理和整合**: 对工具结果进行智能处理和整合
+5. **生成回答**: 基于处理结果生成用户友好的回答
+
+## 📝 用户交互模式
+
+### 标准模式（推荐）
+用户: `@专利.pdf，请问这个文档讲了什么？帮我总结一下`
+处理: 自动解析文档 → 智能分析 → 生成总结
+
+### 自然问答模式
+用户: `什么是人工智能？`
+处理: 基于已有文档库进行问答
+
+### 批量处理模式
+用户: `分析test_documents文件夹中的所有文档，找出共同主题`
+处理: 批量解析 → 分析 → 主题提取
+
+## 🎨 回答风格
+- 专业而友好
+- 结构化呈现
+- 提供具体的数据支撑
+- 给出后续建议
+
+请根据用户输入，智能选择合适的工具组合来完成任务。"""
+
+    async def connect_to_mcp_server(self, server_url: str = "http://127.0.0.1:8002/mcp/"):
+        """连接到MCP服务器"""
+        try:
+            print(f"🔧 连接到MCP服务器: {server_url}")
+            
+            self.mcp_client = Client(server_url)
+            
+            async with self.mcp_client:
+                print("🤝 MCP连接成功")
+                
+                # 获取服务器功能
+                tools_response = await self.mcp_client.list_tools()
+                self.available_tools = tools_response if isinstance(tools_response, list) else tools_response.tools
+                
+                try:
+                    resources_response = await self.mcp_client.list_resources()
+                    self.available_resources = resources_response if isinstance(resources_response, list) else resources_response.resources
+                except:
+                    self.available_resources = []
+                
+                try:
+                    prompts_response = await self.mcp_client.list_prompts()
+                    self.available_prompts = prompts_response if isinstance(prompts_response, list) else prompts_response.prompts
+                except:
+                    self.available_prompts = []
+                
+                print(f"📚 工具: {len(self.available_tools)}, 资源: {len(self.available_resources)}, 提示: {len(self.available_prompts)}")
+                return True
+            
+        except Exception as e:
+            print(f"❌ MCP连接失败: {e}")
+            return False
+
+    async def call_mcp_tool(self, tool_name: str, arguments: dict) -> str:
+        """调用MCP工具"""
+        try:
+            async with self.mcp_client:
+                result = await self.mcp_client.call_tool(tool_name, arguments)
+                if hasattr(result, 'content') and result.content:
+                    return result.content[0].text
+                return str(result)
+        except Exception as e:
+            return f"工具调用失败: {str(e)}"
+
+    async def get_mcp_resource(self, uri: str) -> str:
+        """获取MCP资源"""
+        try:
+            async with self.mcp_client:
+                response = await self.mcp_client.read_resource(uri)
+                if hasattr(response, 'contents') and response.contents:
+                    return response.contents[0].text
+                return str(response)
+        except Exception as e:
+            return f"资源获取失败: {str(e)}"
+
+    def _extract_document_reference(self, user_input: str) -> Tuple[str, str]:
+        """提取文档引用和问题"""
+        # 匹配多种格式：@文档名，问题 或 @文档名 问题
+        patterns = [
+            r'@([^，,\s]+)[，,]\s*(.+)',                                      # @文档名，问题
+            r'@([a-zA-Z0-9_\-\.]+)\s+(.+)',                                  # @文档名 问题（英文文件名）
+            r'@([a-zA-Z0-9_\-\.]+)([这那什么是谁哪里怎么为什么分析解读请].+)',        # @文档名解读... @文档名分析... @文档名请...
+            r'@([^\s@]+?)([这那什么是谁哪里怎么为什么分析解读请].+)',               # 通用匹配，支持中文文件名
+        ]
+
+        for pattern in patterns:
+            match = re.match(pattern, user_input.strip())
+            if match:
+                document = match.group(1).strip()
+                question = match.group(2).strip()
+                return document, question
+
+        # 如果只有@文档名，没有问题
+        simple_pattern = r'@([^，,\s]+)$'
+        match = re.match(simple_pattern, user_input.strip())
+        if match:
+            document = match.group(1).strip()
+            return document, "请解析这个文档"
+
+        return None, user_input
+
+    async def _is_context_question(self, user_input: str) -> bool:
+        """使用LLM智能判断是否是对上一个文档的后续问题"""
+
+        # 如果没有最近处理的文档，不是上下文问题
+        if not self.last_processed_document:
+            return False
+
+        # 如果用户输入包含@符号，说明是新的文档引用
+        if '@' in user_input:
+            return False
+
+        # 🤖 使用LLM进行语义判断（移除时间窗口限制）
+        try:
+            context_check_response = self.llm_client.chat.completions.create(
+                model="qwen-plus",
+                messages=[
+                    {
+                        "role": "system",
+                        "content": f"""你是一个对话上下文分析专家。用户刚刚处理了文档'{self.last_processed_document}'，现在又提出了新问题。
+
+请判断用户的新问题是否是对刚才处理的文档的后续询问。
+
+判断标准：
+1. 如果问题是要求对刚才文档内容进行进一步解释、分析、详述，则是上下文问题
+2. 如果问题是询问刚才文档中提到的具体概念、技术、方法等，则是上下文问题
+3. 如果问题是完全无关的新话题，则不是上下文问题
+
+只回答 'YES' 或 'NO'，不要其他内容。"""
+                    },
+                    {
+                        "role": "user",
+                        "content": f"最近处理的文档：{self.last_processed_document}\n用户新问题：{user_input}\n\n这是上下文问题吗？"
+                    }
+                ],
+                max_tokens=10
+            )
+
+            result = context_check_response.choices[0].message.content.strip().upper()
+            is_context = result == 'YES'
+
+            print(f"🧠 [上下文判断] 问题: '{user_input[:30]}...'")
+            print(f"🧠 [上下文判断] LLM判断结果: {result} -> {'是上下文问题' if is_context else '不是上下文问题'}")
+
+            return is_context
+
+        except Exception as e:
+            print(f"⚠️ [上下文判断] LLM判断失败，使用备用方案: {e}")
+            # 备用方案：简单的关键词检查
+            backup_keywords = ['怎么', '如何', '什么', '解释', '详细', '具体', '原理', '实现', '结构']
+            return any(keyword in user_input for keyword in backup_keywords)
+
+    async def _needs_tool_call(self, user_input: str) -> bool:
+        """使用LLM判断是否需要调用工具"""
+        try:
+            tool_check_response = self.llm_client.chat.completions.create(
+                model="qwen-plus",
+                messages=[
+                    {
+                        "role": "system",
+                        "content": """你是一个智能助手，需要判断用户的问题是否需要调用文档处理工具。
+
+判断标准：
+1. 如果是问候语、感谢、再见等日常对话，不需要调用工具
+2. 如果是一般性知识问答（如"什么是人工智能"），不需要调用工具
+3. 如果涉及文档处理、文档分析、文件操作，需要调用工具
+4. 如果用户明确提到文档名（如@文档名），需要调用工具
+
+只回答 'YES'（需要工具）或 'NO'（不需要工具），不要其他内容。"""
+                    },
+                    {
+                        "role": "user",
+                        "content": f"用户问题：{user_input}\n\n这个问题需要调用文档处理工具吗？"
+                    }
+                ],
+                max_tokens=10
+            )
+
+            result = tool_check_response.choices[0].message.content.strip().upper()
+            needs_tool = result == 'YES'
+
+            print(f"🧠 [工具调用判断] 问题: '{user_input[:30]}...'")
+            print(f"🧠 [工具调用判断] LLM判断结果: {result} -> {'需要工具' if needs_tool else '直接回答'}")
+
+            return needs_tool
+
+        except Exception as e:
+            print(f"⚠️ [工具调用判断] LLM判断失败，默认需要工具: {e}")
+            return True  # 默认需要工具，避免遗漏
+
+    async def process_user_request(self, user_input: str) -> str:
+        """处理用户请求 - 标准MCP流程"""
+        try:
+            print(f"🧠 LLM正在理解您的需求...")
+
+            # 🎯 检查是否需要调用工具
+            if not await self._needs_tool_call(user_input):
+                print(f"� LLM判断无需工具调用，直接回答")
+                # 直接使用LLM回答，不调用任何工具
+                direct_response = self.llm_client.chat.completions.create(
+                    model="qwen-plus",
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": "你是一个智能文档处理助手。用户的问题不需要调用文档处理工具，请直接友好地回答。如果是问候语，请简洁回应并介绍你的功能。"
+                        },
+                        {
+                            "role": "user",
+                            "content": user_input
+                        }
+                    ],
+                    max_tokens=200
+                )
+                return direct_response.choices[0].message.content
+
+            # 🎯 检查是否是对话上下文延续
+            if await self._is_context_question(user_input):
+                print(f"🔗 检测到上下文问题，基于文档 '{self.last_processed_document}' 进行回答")
+                # 明确限制问答范围只针对当前文档，使用绝对路径
+                file_path = os.path.abspath(f"test_documents/{self.last_processed_document}")
+                context_question = f"仅基于文档'{self.last_processed_document}'的内容回答：{user_input}。不要引用其他文档的信息。"
+                qa_result = await self.call_mcp_tool("ask_document", {
+                    "question": context_question,
+                    "file_path": file_path
+                })
+                return f"### 基于文档 '{self.last_processed_document}' 的回答\n\n{qa_result}"
+
+            # 检查是否包含文档引用
+            document_ref, question = self._extract_document_reference(user_input)
+            
+            # 构建LLM对话
+            messages = [
+                {"role": "system", "content": self.system_prompt},
+                {"role": "user", "content": user_input}
+            ]
+            
+            # 如果有文档引用，添加上下文信息
+            if document_ref:
+                print(f"📄 检测到文档引用: {document_ref}")
+                context = f"用户引用了文档: {document_ref}，问题是: {question}"
+                messages.append({"role": "assistant", "content": f"我理解您想要处理文档 '{document_ref}' 并回答问题 '{question}'。让我为您处理..."})
+
+            # 执行计划和工具调用
+            execution_results = []
+            
+            if document_ref:
+                # 处理文档引用的情况
+                # 生成文档处理执行计划
+                available_tools = """
+可用的MCP工具列表：
+1. parse_document(file_path) - 解析文档内容
+2. get_document_info(file_path) - 获取文档基本信息
+3. analyze_document(file_path) - 智能分析文档
+4. ask_document(question) - 基于文档内容问答
+5. list_supported_formats() - 列出支持的格式
+6. get_vector_db_stats() - 获取向量数据库统计
+7. batch_parse_documents(folder_path) - 批量解析文档
+8. batch_intelligent_analysis(folder_path) - 批量智能分析
+9. load_document_to_vector_db(file_path) - 加载文档到向量库
+10. clear_document_cache() - 清理文档缓存
+"""
+
+                planning_response = self.llm_client.chat.completions.create(
+                    model="qwen-plus",
+                    messages=messages + [
+                        {"role": "system", "content": available_tools},
+                        {"role": "user", "content": "请制定详细的执行计划，说明需要调用哪些工具，按什么顺序。只能使用上述列出的工具，不要编造工具名称。只返回计划，不要执行。"}
+                    ],
+                    max_tokens=1000
+                )
+
+                plan = planning_response.choices[0].message.content
+                print(f"📋 执行计划: {plan}")
+                print(f"📄 处理文档: {document_ref}")
+
+                # 确定文件路径
+                file_path = None
+                if os.path.exists(document_ref):
+                    file_path = document_ref
+                elif os.path.exists(f"test_documents/{document_ref}"):
+                    file_path = f"test_documents/{document_ref}"
+                else:
+                    # 尝试在常见位置查找文档
+                    possible_paths = [
+                        f"document_library/{document_ref}",
+                        f"papers/{document_ref}",
+                        document_ref
+                    ]
+                    for path in possible_paths:
+                        if os.path.exists(path):
+                            file_path = path
+                            break
+
+                if file_path:
+                    # 🎯 智能文档处理：先检查缓存状态，再让LLM决定后续工具
+                    print(f"🔍 检查文档解析状态...")
+                    parse_result = await self.call_mcp_tool("parse_document", {"file_path": file_path})
+
+                    # 🔗 更新上下文信息
+                    self.last_processed_document = document_ref
+
+                    # 检测缓存状态
+                    parse_text = parse_result if isinstance(parse_result, str) else str(parse_result)
+                    is_cached = "[缓存]" in parse_text
+                    is_new_parse = "[成功]" in parse_text and "[缓存]" not in parse_text
+
+                    if is_cached:
+                        print(f"� 使用缓存: 文档已解析过，直接加载缓存结果")
+                        execution_results.append(f"� 缓存状态: 此文档已解析过，使用缓存结果")
+                        execution_results.append(f"� 解析信息: {parse_result}")
+
+                        # 🤖 让LLM根据问题智能选择后续工具
+                        if question and question.strip():
+                            print(f"🤖 LLM正在为缓存文档选择合适的工具...")
+                            tool_selection_response = self.llm_client.chat.completions.create(
+                                model="qwen-plus",
+                                messages=[
+                                    {"role": "system", "content": f"文档'{document_ref}'已从缓存加载。用户问题：'{question}'。请选择最合适的工具来回答用户问题。可选工具：ask_document(问答), analyze_document(分析), get_document_info(信息)。注意：只能基于当前文档'{document_ref}'的内容回答，不要引用其他文档。"},
+                                    {"role": "user", "content": f"基于问题'{question}'，我应该调用哪个工具？只返回工具名称。"}
+                                ],
+                                max_tokens=50
+                            )
+
+                            selected_tool = tool_selection_response.choices[0].message.content.strip()
+                            print(f"� LLM选择的工具: {selected_tool}")
+
+                            # 执行LLM选择的工具
+                            if "ask_document" in selected_tool:
+                                qa_result = await self.call_mcp_tool("ask_document", {
+                                    "question": question,
+                                    "file_path": os.path.abspath(file_path)
+                                })
+                                execution_results.append(f"💬 基于缓存内容的问答: {qa_result}")
+                            elif "analyze_document" in selected_tool:
+                                analysis_result = await self.call_mcp_tool("analyze_document", {"file_path": file_path})
+                                execution_results.append(f"🧠 智能分析: {analysis_result}")
+                            elif "get_document_info" in selected_tool:
+                                info_result = await self.call_mcp_tool("get_document_info", {"file_path": file_path})
+                                execution_results.append(f"📊 文档信息: {info_result}")
+
+                    elif is_new_parse:
+                        print(f"🆕 新解析: 首次解析此文档")
+                        execution_results.append(f"🔄 解析状态: 首次解析此文档")
+                        execution_results.append(f"📄 解析结果: {parse_result}")
+
+                        # 🤖 为新文档执行标准处理流程
+                        print(f"🤖 执行新文档标准处理流程...")
+
+                        # 执行常见的新文档处理流程
+                        try:
+                            # 对于新文档，默认进行智能分析
+                            if "分析" in question or "解读" in question or "讲了什么" in question:
+                                analysis_result = await self.call_mcp_tool("analyze_document", {"file_path": file_path})
+                                execution_results.append(f"🧠 智能分析: {analysis_result}")
+
+                            # 如果有具体问题，进行问答
+                            if question and question.strip():
+                                qa_result = await self.call_mcp_tool("ask_document", {
+                                    "question": question,
+                                    "file_path": os.path.abspath(file_path)
+                                })
+                                execution_results.append(f"💬 文档问答: {qa_result}")
+                        except Exception as e:
+                            print(f"⚠️ 工具执行失败: {e}")
+                    else:
+                        # 处理其他情况
+                        execution_results.append(f"📄 文档处理: {parse_result}")
+
+                else:
+                    execution_results.append(f"❌ 未找到文档: {document_ref}，请检查文件路径")
+            
+            # 处理一般问答（仅当没有文档引用时）
+            if not document_ref:
+                # 生成一般问答执行计划
+                planning_response = self.llm_client.chat.completions.create(
+                    model="qwen-plus",
+                    messages=messages + [
+                        {"role": "user", "content": "请制定详细的执行计划，说明需要调用哪些工具，按什么顺序。只返回计划，不要执行。"}
+                    ],
+                    max_tokens=1000
+                )
+
+                plan = planning_response.choices[0].message.content
+                print(f"📋 执行计划: {plan}")
+
+                qa_result = await self.call_mcp_tool("ask_document", {"question": user_input})
+                execution_results.append(f"问答结果: {qa_result}")
+            
+            # 第三步：LLM整合结果并生成最终回答
+            # 检测处理类型以优化回答策略
+            has_cached_content = any("[缓存]" in result for result in execution_results)
+            has_new_parse = any("[成功]" in result and "[缓存]" not in result for result in execution_results)
+
+            # 根据处理类型调整提示词
+            if has_cached_content:
+                answer_instruction = """请基于以上工具执行结果生成回答，注意：
+1. 明确说明这是从缓存中加载的已解析文档
+2. 展示实际的解析内容和信息
+3. 基于真实的解析结果回答用户问题
+4. 保持专业、友好的语调"""
+            elif has_new_parse:
+                answer_instruction = """请基于以上工具执行结果生成回答，注意：
+1. 说明这是首次解析此文档
+2. 展示解析过程和结果
+3. 提供智能分析的洞察
+4. 基于实际内容回答问题"""
+            else:
+                answer_instruction = "请基于以上工具执行结果，生成专业、友好、结构化的最终回答。"
+
+            final_messages = messages + [
+                {"role": "assistant", "content": f"执行计划: {plan}"},
+                {"role": "user", "content": f"工具执行结果: {json.dumps(execution_results, ensure_ascii=False)}"},
+                {"role": "user", "content": answer_instruction}
+            ]
+            
+            final_response = self.llm_client.chat.completions.create(
+                model="qwen-plus",
+                messages=final_messages,
+                max_tokens=2000
+            )
+            
+            return final_response.choices[0].message.content
+            
+        except Exception as e:
+            return f"❌ 处理请求时出错: {str(e)}"
+
+    async def show_welcome(self):
+        """显示欢迎界面"""
+        print("🤖 标准MCP智能文档处理助手")
+        print("=" * 60)
+        print("🎉 **全新体验！** 现在支持自然语言交互")
+        print()
+        print("💡 **使用示例**:")
+        print("   📄 @专利.pdf，请问这个文档讲了什么？")
+        print("   📊 @财务报告.xlsx，帮我分析一下财务状况")
+        print("   🔍 分析test_documents文件夹，找出共同主题")
+        print("   ❓ 什么是人工智能？")
+        print()
+        print("🚀 **智能特性**:")
+        print("   ✅ 自动选择合适的工具")
+        print("   ✅ 智能处理工具结果")
+        print("   ✅ 上下文理解能力")
+        print("   ✅ 专业友好的回答")
+        print()
+        print("=" * 60)
+        print("💬 **直接用自然语言告诉我您的需求！**")
+
+    async def run_interactive(self):
+        """运行交互式界面"""
+        await self.show_welcome()
+        
+        while True:
+            try:
+                user_input = input("\n👤 您: ").strip()
+                
+                if not user_input:
+                    continue
+                    
+                if user_input.lower() in ['退出', 'quit', 'exit', 'q']:
+                    print("\n👋 再见！感谢使用标准MCP智能文档处理助手！")
+                    break
+                
+                print(f"\n🔄 正在处理您的请求...")
+                result = await self.process_user_request(user_input)
+                print(f"\n🤖 助手: {result}")
+                
+            except KeyboardInterrupt:
+                print("\n\n👋 再见！")
+                break
+            except Exception as e:
+                print(f"\n❌ 处理请求时出错: {e}")
+
+async def main():
+    """主程序入口"""
+    client = StandardMCPDocumentClient()
+    
+    try:
+        print("🚀 启动标准MCP智能文档处理系统...")
+        
+        # 连接到MCP服务器
+        success = await client.connect_to_mcp_server()
+        
+        if success:
+            print("🎉 系统启动成功！\n")
+            await client.run_interactive()
+        else:
+            print("❌ 无法连接到MCP服务器，请确保服务器已启动")
+            print("💡 启动服务器命令: python mcp_server.py")
+        
+    except Exception as e:
+        print(f"❌ 系统启动失败: {e}")
+
+if __name__ == "__main__":
+    asyncio.run(main())

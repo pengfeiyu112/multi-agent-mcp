@@ -1,0 +1,42 @@
+{
+  "2301.07041": {
+    "id": "2301.07041",
+    "title": "Attention Is All You Need for Interpretability: A Comprehensive Survey",
+    "authors": ["Zhang Wei", "Li Ming", "Wang Xiaoli"],
+    "summary": "This paper provides a comprehensive survey of attention-based interpretability methods in deep learning. We review various attention mechanisms and their applications in understanding model behavior, covering both self-attention and cross-attention approaches. The survey includes recent advances in transformer interpretability and provides a taxonomy of attention-based explanation methods.",
+    "published": "2023-01-15T10:30:00Z",
+    "pdf_url": "https://arxiv.org/pdf/2301.07041.pdf"
+  },
+  "2302.08912": {
+    "id": "2302.08912",
+    "title": "LIME and SHAP: A Comparative Study of Local Interpretability Methods",
+    "authors": ["Johnson Sarah", "Brown Michael", "Davis Jennifer"],
+    "summary": "We present a comprehensive comparison of LIME (Local Interpretable Model-agnostic Explanations) and SHAP (SHapley Additive exPlanations) methods for local model interpretability. Our study evaluates these methods across different model types and datasets, analyzing their strengths, weaknesses, and computational efficiency. We provide practical guidelines for choosing between these methods.",
+    "published": "2023-02-18T14:20:00Z",
+    "pdf_url": "https://arxiv.org/pdf/2302.08912.pdf"
+  },
+  "2303.12456": {
+    "id": "2303.12456",
+    "title": "Gradient-based Attribution Methods: Theory and Practice",
+    "authors": ["Chen Yuki", "Rodriguez Carlos", "Kim Soo-jin"],
+    "summary": "This work explores gradient-based attribution methods for neural network interpretability. We provide theoretical foundations for gradient-based explanations and introduce novel techniques for improving attribution quality. Our methods show superior performance in identifying important input features compared to existing approaches, with applications in computer vision and natural language processing.",
+    "published": "2023-03-22T09:15:00Z",
+    "pdf_url": "https://arxiv.org/pdf/2303.12456.pdf"
+  },
+  "2304.15789": {
+    "id": "2304.15789",
+    "title": "Counterfactual Explanations for Deep Learning Models",
+    "authors": ["Anderson Emma", "Taylor Robert", "Wilson James"],
+    "summary": "We investigate counterfactual explanation methods for deep learning models, focusing on generating minimal perturbations that change model predictions. Our approach combines adversarial training with optimization techniques to produce high-quality counterfactual examples. We demonstrate the effectiveness of our method on image classification and text analysis tasks.",
+    "published": "2023-04-28T16:45:00Z",
+    "pdf_url": "https://arxiv.org/pdf/2304.15789.pdf"
+  },
+  "2305.09876": {
+    "id": "2305.09876",
+    "title": "Concept Activation Vectors: Understanding Neural Networks Through Concepts",
+    "authors": ["Patel Raj", "Liu Mei", "Thompson Alex"],
+    "summary": "This paper introduces Concept Activation Vectors (CAVs) as a method for understanding neural network behavior through human-interpretable concepts. We show how CAVs can be used to test whether a model has learned specific concepts and measure the importance of these concepts for predictions. Our approach provides insights into model decision-making processes and helps identify potential biases.",
+    "published": "2023-05-12T11:30:00Z",
+    "pdf_url": "https://arxiv.org/pdf/2305.09876.pdf"
+  }
+}

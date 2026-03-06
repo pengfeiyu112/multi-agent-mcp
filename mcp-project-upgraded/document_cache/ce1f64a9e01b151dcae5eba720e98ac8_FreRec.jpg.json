@@ -1,0 +1,17 @@
+{
+  "file_path": "E:\\Java-learn\\mcp-project\\test_documents\\FreRec.jpg",
+  "file_type": "Image Document (JPEG)",
+  "text_content": "WaveletFusion Denoising(WFD)\nDual-view\nBehavior-guided Frequency-aware Fusion(BFF)\nGraph\nEtt\nConvolution\n②\n(Modality-specific)\nD=Φ(D)\nEt\nItem-Item view\nHt\nVisual\nCm\n(textual)\nDual-Path\nEid\nVGG(·)\nIDWT(.)\nMLP\nDWT(·)\nEv\nLayer 1\n2\n3\nE\n<X,Xt>\nEt\nH\nsigmid\n0\n$D^m$\n|X{|x|\nFusion\n(Cross-modal Attention)\nTextual\nF\n(visual)\nsoftmax(-) ×β\nS2V()\nWavelet\nm\nα\ndecomposition\nLayer 1\nE\nEv|Et\nMLP\n×(1-β)\nultimodalInformation\nMultimodalPre-training\nFreduency-aware\n③\nPersonalizedFusion\nDegree-SensitiveEdgePruning（DEP）\nEid\n$E\nHv}$\n$H\nTanh(·)\nUser-Item Interactions\n(Original User-Item Graph)\n(Pruned Graph)\nUser-Item view\nLayerI\nα×\n+(1-α)×\nwij= 1/√didj\n+\nItemID Embeds\n{3n}=5\n||E|(1− ρ)]\n+E\nEidd\nid\nUser ID Embeds\nNormalizationFactor",
+  "metadata": {
+    "total_chars": 717,
+    "total_lines": 77,
+    "total_text_blocks": 77,
+    "average_confidence": 0.888,
+    "file_size": 314371,
+    "image_format": "JPEG",
+    "ocr_engine": "PaddleOCR",
+    "language": "ch"
+  },
+  "tables": null,
+  "summary": "文件: E:\\Java-learn\\mcp-project\\test_documents\\FreRec.jpg\n类型: Image Document (JPEG)\n内容长度: 717 字符"
+}

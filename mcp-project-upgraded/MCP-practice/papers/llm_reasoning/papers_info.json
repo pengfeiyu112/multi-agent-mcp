@@ -1,0 +1,42 @@
+{
+  "2306.11234": {
+    "id": "2306.11234",
+    "title": "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models",
+    "authors": ["Wei Jason", "Wang Xuezhi", "Schuurmans Dale"],
+    "summary": "We explore how generating a chain of thought—a series of intermediate reasoning steps—significantly improves the ability of large language models to perform complex reasoning. Chain-of-thought prompting enables models to decompose multi-step problems into intermediate steps, which can be solved individually. We demonstrate the effectiveness of this approach on arithmetic, commonsense, and symbolic reasoning tasks.",
+    "published": "2023-06-20T13:25:00Z",
+    "pdf_url": "https://arxiv.org/pdf/2306.11234.pdf"
+  },
+  "2307.22345": {
+    "id": "2307.22345",
+    "title": "Tree of Thoughts: Deliberate Problem Solving with Large Language Models",
+    "authors": ["Yao Shunyu", "Yu Dian", "Zhao Jeffrey"],
+    "summary": "We introduce Tree of Thoughts (ToT), a framework that generalizes over the popular Chain of Thought approach to prompting language models. ToT maintains a tree of thoughts, where each thought is a coherent language sequence that serves as an intermediate step toward problem solving. Our approach enables exploration over coherent units of text that serve as intermediate steps toward problem solving.",
+    "published": "2023-07-15T08:40:00Z",
+    "pdf_url": "https://arxiv.org/pdf/2307.22345.pdf"
+  },
+  "2308.33456": {
+    "id": "2308.33456",
+    "title": "Self-Consistency Improves Chain of Thought Reasoning in Language Models",
+    "authors": ["Wang Xuezhi", "Wei Jason", "Schuurmans Dale"],
+    "summary": "We propose self-consistency to replace the naive greedy decoding used in chain-of-thought prompting. Self-consistency first samples a diverse set of reasoning paths instead of only taking the greedy one, and then selects the most consistent answer by marginalizing out the sampled reasoning paths. Our method significantly improves the performance of chain-of-thought prompting with a striking margin on a range of popular arithmetic and commonsense reasoning benchmarks.",
+    "published": "2023-08-10T15:20:00Z",
+    "pdf_url": "https://arxiv.org/pdf/2308.33456.pdf"
+  },
+  "2309.44567": {
+    "id": "2309.44567",
+    "title": "Least-to-Most Prompting Enables Complex Reasoning in Large Language Models",
+    "authors": ["Zhou Denny", "Schärli Nathanael", "Hou Le"],
+    "summary": "We propose least-to-most prompting, a novel prompting strategy that enables large language models to generalize to problems harder than those in the prompt. Our key insight is to break down a complex problem into a series of simpler subproblems and then solve these subproblems sequentially. Solving each subproblem is facilitated by the answers to previously solved subproblems.",
+    "published": "2023-09-05T12:10:00Z",
+    "pdf_url": "https://arxiv.org/pdf/2309.44567.pdf"
+  },
+  "2310.55678": {
+    "id": "2310.55678",
+    "title": "ReAct: Synergizing Reasoning and Acting in Language Models",
+    "authors": ["Yao Shunyu", "Zhao Jeffrey", "Yu Dian"],
+    "summary": "We present ReAct, a general paradigm that combines reasoning and acting with language models. ReAct prompts LLMs to generate both verbal reasoning traces and actions for a task. This allows the model to perform dynamic reasoning to create, maintain, and adjust high-level plans for acting, while also interacting with the external environments to incorporate additional information into reasoning.",
+    "published": "2023-10-18T09:55:00Z",
+    "pdf_url": "https://arxiv.org/pdf/2310.55678.pdf"
+  }
+}
