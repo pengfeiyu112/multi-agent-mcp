@@ -201,6 +201,33 @@ class DocumentQAAgent(BaseAgent):
                         print(f"[{self.name}] 回退到全局搜索，获得 {len(similar_chunks)} 个片段")
 
                 if not similar_chunks:
+                    # 如果指定了文件但向量检索为空（例如 Embedding API 不可用/被禁用），
+                    # 直接退化为“全量文档上下文 + LLM”模式，确保可用性。
+                    if file_path and os.path.exists(file_path) and self.llm_client:
+                        try:
+                            parsed = await self.parser.parse_document(file_path)
+                            raw_text = (parsed.text_content or "").strip()
+                            if raw_text:
+                                # 控制上下文长度，避免超长输入
+                                raw_text = raw_text[:12000]
+                                messages = [
+                                    {"role": "system", "content": "你是一个专业的文档分析助手。请基于用户提供的文档内容回答问题，避免编造。用中文回答。"},
+                                    {"role": "user", "content": f"文档内容（截断版）：\n{raw_text}\n\n用户问题：{query}"},
+                                ]
+                                answer = await self._call_llm(messages, temperature=0.3, max_tokens=1500)
+                                if answer:
+                                    return self._format_success_response(
+                                        answer,
+                                        metadata={
+                                            'method': 'direct_document_context',
+                                            'provider': self.api_provider,
+                                            'model': self.model_name,
+                                            'note': '向量检索为空，已回退为直接文档上下文模式'
+                                        }
+                                    )
+                        except Exception as e:
+                            print(f"[{self.name}] 直接文档上下文模式失败: {e}")
+
                     return self._format_error_response("未找到相关文档内容，请先加载文档到向量数据库")
 
             # 步骤3: 构建上下文

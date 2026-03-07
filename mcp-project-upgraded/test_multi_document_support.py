@@ -31,8 +31,10 @@ async def test_multi_document_support():
         print(f"\n🤖 助手回答:")
         print(response1[:200] + "..." if len(response1) > 200 else response1)
         
-        # 检查是否正确处理
-        if "💬 LLM判断无需工具调用，直接回答" in response1:
+        # 检查是否正确处理：
+        # 这里不依赖stdout里的日志，而是根据返回内容是否包含“工具/文档处理痕迹”来判断。
+        tool_markers = ["🔧 调用MCP工具", "📄 处理文档", "📚 处理多文档请求", "执行计划"]
+        if not any(m in response1 for m in tool_markers):
             print("✅ 正确判断：直接回答")
         else:
             print("❌ 判断错误：不应该调用工具")

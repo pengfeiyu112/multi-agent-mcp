@@ -96,31 +96,52 @@ class EnhancedVectorDatabase:
         print(f"[增强向量库] 文档片段数量: {len(self.chunks)}")
     
     def _init_embedding_client(self):
-        """初始化DashScope Embedding客户端"""
+        """初始化 Embedding 客户端。
+
+        默认策略：
+        - 仅在检测到 DashScope 兼容地址时启用 text-embedding-v4（原设计）。
+        - 对 iFlow 等 OpenAI-compatible Chat 接口：通常不提供 text-embedding-v4，
+          因此默认禁用 Embedding API，自动回退到 TF-IDF，保证“能跑”。
+
+        如需强行开启，可显式配置：
+        - EMBEDDING_BASE_URL
+        - EMBEDDING_API_KEY
+        - EMBEDDING_MODEL
+        """
         try:
             if not DASHSCOPE_AVAILABLE:
-                print("[增强向量库] OpenAI库不可用，无法初始化DashScope客户端")
+                print("[增强向量库] OpenAI库不可用，无法初始化Embedding客户端")
                 return
-            
-            # 从环境变量获取配置
-            api_key = os.getenv('DASHSCOPE_API_KEY')
-            base_url = os.getenv('BASE_URL', 'https://dashscope.aliyuncs.com/compatible-mode/v1')
-            
+
+            # 显式配置优先
+            api_key = os.getenv('EMBEDDING_API_KEY') or os.getenv('DASHSCOPE_API_KEY')
+            base_url = os.getenv('EMBEDDING_BASE_URL') or os.getenv('BASE_URL', 'https://dashscope.aliyuncs.com/compatible-mode/v1')
+
+            # 忽略占位符密钥
+            if api_key:
+                api_key = api_key.strip().strip('"').strip("'")
+            if api_key in {None, "", "replace_me", "your_dashscope_api_key"}:
+                api_key = None
+
+            # 如果 base_url 不是 DashScope（且没有显式 EMBEDDING_BASE_URL），默认禁用 Embedding API
+            explicit_embedding_url = bool(os.getenv('EMBEDDING_BASE_URL'))
+            is_dashscope = "dashscope.aliyuncs.com" in (base_url or "")
+            if not is_dashscope and not explicit_embedding_url:
+                print(f"[增强向量库] 检测到非DashScope的BASE_URL={base_url}，默认禁用Embedding API，使用TF-IDF回退")
+                return
+
             if not api_key:
-                print("[增强向量库] 未找到DASHSCOPE_API_KEY，将使用TF-IDF回退")
+                print("[增强向量库] 未找到有效Embedding API Key，将使用TF-IDF回退")
                 return
-            
+
             # 初始化客户端
-            self.embedding_client = AsyncOpenAI(
-                api_key=api_key,
-                base_url=base_url
-            )
-            
-            print(f"[增强向量库] DashScope客户端初始化成功")
+            self.embedding_client = AsyncOpenAI(api_key=api_key, base_url=base_url)
+
+            print(f"[增强向量库] Embedding客户端初始化成功")
             print(f"[增强向量库] API地址: {base_url}")
-            
+
         except Exception as e:
-            print(f"[增强向量库] DashScope客户端初始化失败: {str(e)}")
+            print(f"[增强向量库] Embedding客户端初始化失败: {str(e)}")
             self.embedding_client = None
     
 
