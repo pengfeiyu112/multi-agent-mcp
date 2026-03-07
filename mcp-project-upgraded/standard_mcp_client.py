@@ -35,23 +35,26 @@ class StandardMCPDocumentClient:
 
     def __init__(self):
         """初始化客户端"""
-        # 配置LLM客户端
-        self.openai_api_key = os.getenv("DASHSCOPE_API_KEY")
-        self.base_url = os.getenv("BASE_URL")
+        # 配置LLM客户端（支持 DashScope / OpenAI-compatible，如 iFlow）
+        # 优先使用 OPENAI_*，其次兼容旧的 DashScope 变量
+        self.openai_api_key = os.getenv("OPENAI_API_KEY") or os.getenv("DASHSCOPE_API_KEY")
+        self.base_url = os.getenv("OPENAI_BASE_URL") or os.getenv("BASE_URL")
+        self.model = os.getenv("OPENAI_MODEL") or os.getenv("MODEL")
 
         # 添加对话上下文管理
         self.last_processed_document = None  # 最后处理的文档
         
-        if self.openai_api_key and self.base_url:
-            self.llm_client = OpenAI(
-                api_key=self.openai_api_key,
-                base_url=self.base_url
-            )
-            print("✅ LLM客户端初始化成功")
+        if self.openai_api_key:
+            client_kwargs = {"api_key": self.openai_api_key}
+            if self.base_url:
+                client_kwargs["base_url"] = self.base_url
+
+            self.llm_client = OpenAI(**client_kwargs)
+            print(f"✅ LLM客户端初始化成功 (base_url={self.base_url or 'default'}, model={self.model or 'default'})")
         else:
             self.llm_client = None
-            print("❌ 未配置LLM API，系统无法正常工作")
-            raise ValueError("必须配置DASHSCOPE_API_KEY和BASE_URL")
+            print("❌ 未配置LLM API（需要 OPENAI_API_KEY 或 DASHSCOPE_API_KEY）")
+            raise ValueError("必须配置 OPENAI_API_KEY（推荐）或 DASHSCOPE_API_KEY")
 
         # FastMCP客户端
         self.mcp_client: Optional[Client] = None
@@ -268,7 +271,7 @@ class StandardMCPDocumentClient:
         # 🤖 使用LLM进行语义判断（移除时间窗口限制）
         try:
             context_check_response = self.llm_client.chat.completions.create(
-                model="qwen-plus",
+                model=self.model or "qwen-plus",
                 messages=[
                     {
                         "role": "system",
@@ -309,7 +312,7 @@ class StandardMCPDocumentClient:
         """使用LLM判断是否需要调用工具"""
         try:
             tool_check_response = self.llm_client.chat.completions.create(
-                model="qwen-plus",
+                model=self.model or "qwen-plus",
                 messages=[
                     {
                         "role": "system",
@@ -353,7 +356,7 @@ class StandardMCPDocumentClient:
                 print(f"� LLM判断无需工具调用，直接回答")
                 # 直接使用LLM回答，不调用任何工具
                 direct_response = self.llm_client.chat.completions.create(
-                    model="qwen-plus",
+                    model=self.model or "qwen-plus",
                     messages=[
                         {
                             "role": "system",
@@ -421,7 +424,7 @@ class StandardMCPDocumentClient:
 """
 
                 planning_response = self.llm_client.chat.completions.create(
-                    model="qwen-plus",
+                    model=self.model or "qwen-plus",
                     messages=messages + [
                         {"role": "system", "content": available_tools},
                         {"role": "user", "content": "请制定详细的执行计划，说明需要调用哪些工具，按什么顺序。只能使用上述列出的工具，不要编造工具名称。只返回计划，不要执行。"}
@@ -473,7 +476,7 @@ class StandardMCPDocumentClient:
                         if question and question.strip():
                             print(f"🤖 LLM正在为缓存文档选择合适的工具...")
                             tool_selection_response = self.llm_client.chat.completions.create(
-                                model="qwen-plus",
+                                model=self.model or "qwen-plus",
                                 messages=[
                                     {"role": "system", "content": f"文档'{document_ref}'已从缓存加载。用户问题：'{question}'。请选择最合适的工具来回答用户问题。可选工具：ask_document(问答), analyze_document(分析), get_document_info(信息)。注意：只能基于当前文档'{document_ref}'的内容回答，不要引用其他文档。"},
                                     {"role": "user", "content": f"基于问题'{question}'，我应该调用哪个工具？只返回工具名称。"}
@@ -533,7 +536,7 @@ class StandardMCPDocumentClient:
             if not document_ref:
                 # 生成一般问答执行计划
                 planning_response = self.llm_client.chat.completions.create(
-                    model="qwen-plus",
+                    model=self.model or "qwen-plus",
                     messages=messages + [
                         {"role": "user", "content": "请制定详细的执行计划，说明需要调用哪些工具，按什么顺序。只返回计划，不要执行。"}
                     ],
@@ -574,7 +577,7 @@ class StandardMCPDocumentClient:
             ]
             
             final_response = self.llm_client.chat.completions.create(
-                model="qwen-plus",
+                model=self.model or "qwen-plus",
                 messages=final_messages,
                 max_tokens=2000
             )
@@ -601,7 +604,7 @@ class StandardMCPDocumentClient:
 """
 
             planning_response = self.llm_client.chat.completions.create(
-                model="qwen-plus",
+                model=self.model or "qwen-plus",
                 messages=[
                     {"role": "system", "content": available_tools},
                     {"role": "user", "content": f"我需要处理多个文档：{documents}，用户需求是：{question}。请制定详细的执行计划，根据用户需求选择合适的分析方式（可能是对比、综合、关系分析、信息提取等）。只能使用上述列出的工具。"}
@@ -685,7 +688,7 @@ class StandardMCPDocumentClient:
 
             # LLM进行多文档智能分析
             analysis_response = self.llm_client.chat.completions.create(
-                model="qwen-plus",
+                model=self.model or "qwen-plus",
                 messages=[
                     {
                         "role": "system",
