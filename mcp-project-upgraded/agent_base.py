@@ -74,6 +74,12 @@ class BaseAgent(ABC):
             base_url = os.getenv('BASE_URL')
             model = os.getenv('MODEL')
 
+            # 忽略示例/占位符密钥，避免误触发 401
+            if dashscope_key:
+                dashscope_key = dashscope_key.strip().strip('"').strip("'")
+            if dashscope_key in {"replace_me", "your_dashscope_api_key", ""}:
+                dashscope_key = None
+
             if dashscope_key and base_url and model:
                 try:
                     self.llm_client = AsyncOpenAI(
@@ -86,17 +92,24 @@ class BaseAgent(ABC):
                 except Exception as e:
                     print(f"[{self.name}] DashScope初始化失败: {str(e)}")
 
-            # 回退到OpenAI配置
+            # 回退到OpenAI兼容配置（支持自定义BASE_URL，如 iFlow/OneAPI 等）
             if not self.llm_client:
                 openai_key = os.getenv('OPENAI_API_KEY')
+                openai_base_url = os.getenv('OPENAI_BASE_URL')
+                openai_model = os.getenv('OPENAI_MODEL') or os.getenv('MODEL')  # 允许复用MODEL
+
                 if openai_key:
                     try:
-                        self.llm_client = AsyncOpenAI(api_key=openai_key)
-                        self.model_name = "gpt-3.5-turbo"
-                        self.api_provider = "OpenAI"
-                        print(f"[{self.name}] OpenAI客户端初始化成功")
+                        client_kwargs = {"api_key": openai_key}
+                        if openai_base_url:
+                            client_kwargs["base_url"] = openai_base_url
+
+                        self.llm_client = AsyncOpenAI(**client_kwargs)
+                        self.model_name = openai_model or "gpt-3.5-turbo"
+                        self.api_provider = "OpenAI-Compatible"
+                        print(f"[{self.name}] OpenAI兼容客户端初始化成功，base_url={openai_base_url or 'default'}，模型: {self.model_name}")
                     except Exception as e:
-                        print(f"[{self.name}] OpenAI初始化失败: {str(e)}")
+                        print(f"[{self.name}] OpenAI兼容初始化失败: {str(e)}")
                 else:
                     print(f"[{self.name}] 未找到API密钥配置")
         else:

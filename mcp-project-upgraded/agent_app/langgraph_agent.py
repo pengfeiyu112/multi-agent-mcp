@@ -69,9 +69,15 @@ def _build_llm() -> ChatOpenAI:
     model = os.getenv("MODEL", "gpt-4o-mini")
 
     # langchain_openai uses OPENAI_API_KEY; DashScope compatible-mode often uses DASHSCOPE_API_KEY.
-    # We'll map it if OPENAI_API_KEY is missing.
-    if not os.getenv("OPENAI_API_KEY") and os.getenv("DASHSCOPE_API_KEY"):
-        os.environ["OPENAI_API_KEY"] = os.getenv("DASHSCOPE_API_KEY")  # type: ignore[arg-type]
+    # We'll map it if OPENAI_API_KEY is missing (but ignore placeholder values like "replace_me").
+    dashscope_key = os.getenv("DASHSCOPE_API_KEY")
+    if dashscope_key:
+        dashscope_key = dashscope_key.strip().strip('"').strip("'")
+    if dashscope_key in {"replace_me", "your_dashscope_api_key", ""}:
+        dashscope_key = None
+
+    if not os.getenv("OPENAI_API_KEY") and dashscope_key:
+        os.environ["OPENAI_API_KEY"] = dashscope_key  # type: ignore[arg-type]
 
     kwargs: dict[str, Any] = {"model": model}
     if base_url:
