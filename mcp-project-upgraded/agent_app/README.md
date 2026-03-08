@@ -21,12 +21,22 @@ python3 mcp_server.py
 
 Server runs on `http://127.0.0.1:8002` by default.
 
-## 3) Run LangGraph agent (CLI)
+## 3) Run agents (CLI)
+
+### Option A — Single-agent (baseline)
 
 In another terminal:
 
 ```bash
 python3 -m agent_app.langgraph_agent
+```
+
+### Option B — Multi-agent system (Planner → Executor → Verifier)
+
+In another terminal:
+
+```bash
+python3 -m agent_app.multi_agent_system
 ```
 
 Try:

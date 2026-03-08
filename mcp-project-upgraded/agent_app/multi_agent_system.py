@@ -341,16 +341,22 @@ async def build_multi_agent_graph():
             HumanMessage(content=json.dumps(verifier_input, ensure_ascii=False)),
         ]
 
+        # Fast deterministic gating: for this demo, accept at least one citation with non-empty file_path.
+        citations = state.get("citations") or []
+        citations_ok = any(isinstance(c, dict) and bool(c.get("file_path")) for c in citations)
+        if citations_ok:
+            state["needs_revision"] = False
+            state["verifier_feedback"] = "OK"
+            return state
+
+        # Otherwise ask VerifierAgent for detailed feedback
         try:
             vo: VerifierOutput = verifier_llm.invoke(msgs)
             state["verifier_feedback"] = vo.feedback
             state["needs_revision"] = not vo.passed
         except Exception:
-            # heuristic: at least one citation with a non-empty file_path
-            citations = state.get("citations") or []
-            citations_ok = any(isinstance(c, dict) and bool(c.get("file_path")) for c in citations)
-            state["needs_revision"] = not citations_ok
-            state["verifier_feedback"] = "OK" if citations_ok else "Missing citations; retry retrieval or ask for file_path."
+            state["needs_revision"] = True
+            state["verifier_feedback"] = "Missing citations; retry retrieval or ask for file_path."
 
         return state
 
