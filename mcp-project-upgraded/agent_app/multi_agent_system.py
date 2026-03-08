@@ -191,6 +191,9 @@ async def build_multi_agent_graph():
     executor_llm = _build_llm(temperature=0.2).with_structured_output(ExecutorOutput)
     verifier_llm = _build_llm(temperature=0.0).with_structured_output(VerifierOutput)
 
+    # Soft time budget: keep demo snappy
+    agent_timeout_s = float(os.getenv("AGENT_TIMEOUT_S", "30"))
+
     def recall_memory(state: MAState) -> MAState:
         user_id = state.get("user_id", "demo_user")
         recents = memory.recent(namespace=user_id, limit=10)
@@ -204,7 +207,7 @@ async def build_multi_agent_graph():
         q = state["user_question"]
         msgs = [SystemMessage(content=_planner_prompt()), HumanMessage(content=q)]
         try:
-            plan: ToolPlan = planner_llm.invoke(msgs)
+            plan: ToolPlan = planner_llm.invoke(msgs, config={"timeout": agent_timeout_s})
             state["plan"] = plan.model_dump()
         except Exception:
             state["plan"] = ToolPlan(
@@ -284,7 +287,7 @@ async def build_multi_agent_graph():
         ]
 
         try:
-            eo: ExecutorOutput = executor_llm.invoke(msgs)
+            eo: ExecutorOutput = executor_llm.invoke(msgs, config={"timeout": agent_timeout_s})
             state["answer_draft"] = eo.answer_draft
             citations = [c.model_dump() for c in (eo.citations or [])]
 
@@ -304,7 +307,7 @@ async def build_multi_agent_graph():
             state["citations"] = citations
         except Exception as e:
             fallback_llm = _build_llm(temperature=0.2)
-            msg = fallback_llm.invoke(msgs)
+            msg = fallback_llm.invoke(msgs, config={"timeout": agent_timeout_s})
             state["answer_draft"] = getattr(msg, "content", str(msg))
             state["citations"] = []
             state["verifier_feedback"] = (
@@ -351,7 +354,7 @@ async def build_multi_agent_graph():
 
         # Otherwise ask VerifierAgent for detailed feedback
         try:
-            vo: VerifierOutput = verifier_llm.invoke(msgs)
+            vo: VerifierOutput = verifier_llm.invoke(msgs, config={"timeout": agent_timeout_s})
             state["verifier_feedback"] = vo.feedback
             state["needs_revision"] = not vo.passed
         except Exception:
@@ -404,7 +407,12 @@ async def _run_cli_async():
     print("Type your question. Example: 解析并总结 test_documents/sample_text.txt")
 
     while True:
-        q = input("\n> ").strip()
+        try:
+            q = input("\n> ").strip()
+        except EOFError:
+            # when piped input ends
+            break
+
         if not q:
             continue
         if q.lower() in {"exit", "quit"}:
