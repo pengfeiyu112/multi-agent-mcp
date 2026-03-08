@@ -1,14 +1,25 @@
-# Python-generated files
+# Byte-compiled / optimized / DLL files
 __pycache__/
-*.py[oc]
-build/
-dist/
-wheels/
-*.egg-info
+*.py[cod]
+*$py.class
 
-# Virtual environments
-.venv
+# Virtual env
+.venv/
 
-# Secrets
-.env
-*.sqlite3
+# Local data / caches
+analysis_reports/
+parsed_documents/
+enhanced_vector_db/
+vector_db/
+qdrant_data/
+
+# LangGraph / agent runtime state
+data/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Logs
+*.log
