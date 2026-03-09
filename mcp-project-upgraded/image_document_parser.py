@@ -36,14 +36,23 @@ from PIL import Image, ImageEnhance
 from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass
 
-# 尝试导入PaddleOCR
+# 尝试导入 PaddleOCR（优先）
 try:
     from paddleocr import PaddleOCR
     PADDLEOCR_AVAILABLE = True
     print("[图像解析器] PaddleOCR库加载成功")
 except ImportError:
     PADDLEOCR_AVAILABLE = False
-    print("[图像解析器] PaddleOCR库未安装，图像识别功能不可用")
+    print("[图像解析器] PaddleOCR库未安装")
+
+# 尝试导入 Tesseract OCR（备用/更兼容）
+try:
+    import pytesseract
+    TESSERACT_AVAILABLE = True
+    print("[图像解析器] TesseractOCR 可用")
+except ImportError:
+    TESSERACT_AVAILABLE = False
+    print("[图像解析器] TesseractOCR 不可用（可在 venv 中 pip install pytesseract）")
 
 # 为了避免循环导入，我们在这里重新定义DocumentContent
 # 或者在运行时导入
@@ -84,69 +93,74 @@ class ImageDocumentParser:
         self._init_ocr_engine()
 
     def _import_document_content(self):
-        """运行时导入DocumentContent"""
+        """初始化/定义 DocumentContent
+
+        说明：避免与 document_parser 产生循环导入（image_document_parser → document_parser → image_document_parser）。
+        这里直接定义一个最小兼容版的数据结构，满足当前项目 parse_* 返回契约。
+        """
         global DocumentContent
-        if DocumentContent is None:
-            try:
-                from document_parser import DocumentContent as DC
-                DocumentContent = DC
-            except ImportError:
-                # 如果无法导入，创建一个简单的替代类
-                from dataclasses import dataclass
-                from typing import Dict, List, Optional
+        if DocumentContent is not None:
+            return
 
-                @dataclass
-                class DocumentContent:
-                    file_path: str
-                    file_type: str
-                    text_content: str
-                    metadata: Dict
-                    tables: Optional[List] = None
+        from dataclasses import dataclass
+        from typing import Dict, List, Optional
 
-                    def get_summary(self) -> str:
-                        return f"文件: {self.file_path}\n类型: {self.file_type}\n内容长度: {len(self.text_content)} 字符"
+        @dataclass
+        class DocumentContent:
+            file_path: str
+            file_type: str
+            text_content: str
+            metadata: Dict
+            tables: Optional[List] = None
 
-                    def to_dict(self) -> Dict:
-                        """转换为字典格式"""
-                        return {
-                            'file_path': self.file_path,
-                            'file_type': self.file_type,
-                            'text_content': self.text_content,
-                            'metadata': self.metadata,
-                            'tables': self.tables,
-                            'summary': self.get_summary()
-                        }
+            def get_summary(self) -> str:
+                return f"文件: {self.file_path}\n类型: {self.file_type}\n内容长度: {len(self.text_content)} 字符"
+
+            def to_dict(self) -> Dict:
+                return {
+                    'file_path': self.file_path,
+                    'file_type': self.file_type,
+                    'text_content': self.text_content,
+                    'metadata': self.metadata,
+                    'tables': self.tables,
+                    'summary': self.get_summary(),
+                }
+
+        # 赋值到模块级全局
+        globals()['DocumentContent'] = DocumentContent
         
     def _init_ocr_engine(self):
-        """初始化PaddleOCR引擎"""
-        if not PADDLEOCR_AVAILABLE:
-            print("[图像解析器] PaddleOCR不可用，无法初始化OCR引擎")
-            return
-            
-        try:
-            # 抑制PaddleOCR的详细输出，避免编码问题
-            import logging
-            logging.getLogger('ppocr').setLevel(logging.ERROR)
-
-            # 初始化PaddleOCR
-            # use_angle_cls=True: 支持文字方向检测
-            # 注意：新版本PaddleOCR可能不支持use_gpu参数
-            self.ocr_engine = PaddleOCR(
-                use_textline_orientation=True,  # 替代 use_angle_cls
-                lang=self.lang
-                # 移除 show_log 参数，新版本不支持
-            )
-            print(f"[图像解析器] OCR引擎初始化成功 (语言: {self.lang})")
-
-        except Exception as e:
-            print(f"[图像解析器] OCR引擎初始化失败: {str(e)}")
-            # 尝试使用最简单的配置
+        """初始化 OCR 引擎（优先 PaddleOCR，否则使用 Tesseract）"""
+        # 1) 优先 PaddleOCR
+        if PADDLEOCR_AVAILABLE:
             try:
-                self.ocr_engine = PaddleOCR(lang=self.lang)
-                print(f"[图像解析器] OCR引擎初始化成功 (简化配置)")
-            except Exception as e2:
-                print(f"[图像解析器] OCR引擎初始化完全失败: {str(e2)}")
-                self.ocr_engine = None
+                # 抑制PaddleOCR的详细输出，避免编码问题
+                import logging
+                logging.getLogger('ppocr').setLevel(logging.ERROR)
+
+                self.ocr_engine = PaddleOCR(
+                    use_textline_orientation=True,
+                    lang=self.lang
+                )
+                print(f"[图像解析器] PaddleOCR 引擎初始化成功 (语言: {self.lang})")
+                return
+            except Exception as e:
+                print(f"[图像解析器] PaddleOCR 初始化失败: {str(e)}")
+                try:
+                    self.ocr_engine = PaddleOCR(lang=self.lang)
+                    print(f"[图像解析器] PaddleOCR 引擎初始化成功 (简化配置)")
+                    return
+                except Exception as e2:
+                    print(f"[图像解析器] PaddleOCR 初始化完全失败: {str(e2)}")
+
+        # 2) 备用 Tesseract：这里不需要 engine 对象，保持 None，解析时走 pytesseract
+        if TESSERACT_AVAILABLE:
+            print("[图像解析器] 将使用 TesseractOCR 进行识别")
+            self.ocr_engine = None
+            return
+
+        print("[图像解析器] 无可用OCR后端（PaddleOCR/Tesseract 都不可用）")
+        self.ocr_engine = None
     
     def is_supported(self, file_path: str) -> bool:
         """检查文件格式是否支持"""
@@ -163,16 +177,51 @@ class ImageDocumentParser:
         返回:
             DocumentContent: 解析后的文档内容
         """
+        # PaddleOCR 不可用时，尝试走 Tesseract
+        if not self.ocr_engine and TESSERACT_AVAILABLE:
+            try:
+                print(f"[图像解析器] (Tesseract) 开始处理图像: {os.path.basename(file_path)}")
+
+                # lang 映射：Paddle 的 'ch' 约等于 tesseract 的 'chi_sim+eng'
+                tess_lang = 'chi_sim+eng' if self.lang in ('ch', 'chi', 'zh') else 'eng'
+                img = Image.open(file_path)
+                text_content = pytesseract.image_to_string(img, lang=tess_lang).strip()
+
+                if not text_content:
+                    text_content = "[未识别到文字内容]"
+
+                metadata = {
+                    'total_chars': len(text_content),
+                    'file_size': os.path.getsize(file_path),
+                    'image_format': self._get_image_format(file_path),
+                    'ocr_engine': 'Tesseract',
+                    'language': tess_lang,
+                }
+
+                return DocumentContent(
+                    file_path=file_path,
+                    file_type=f'Image Document ({self._get_image_format(file_path)})',
+                    text_content=text_content,
+                    metadata=metadata
+                )
+            except Exception as e:
+                return DocumentContent(
+                    file_path=file_path,
+                    file_type='Image Document (Tesseract处理失败)',
+                    text_content=f'[图像处理失败: {str(e)}]',
+                    metadata={'error': str(e), 'ocr_engine': 'Tesseract'}
+                )
+
         if not self.ocr_engine:
             return DocumentContent(
                 file_path=file_path,
                 file_type='Image Document (OCR不可用)',
-                text_content='[OCR功能不可用，请检查PaddleOCR安装]',
-                metadata={'error': 'OCR engine not available'}
+                text_content='[OCR功能不可用：PaddleOCR未安装或初始化失败，且Tesseract不可用]',
+                metadata={'error': 'OCR backend not available'}
             )
-        
+
         try:
-            print(f"[图像解析器] 开始处理图像: {os.path.basename(file_path)}")
+            print(f"[图像解析器] (PaddleOCR) 开始处理图像: {os.path.basename(file_path)}")
 
             # 直接使用文件路径进行OCR识别（新版本PaddleOCR推荐方式）
             ocr_results = self._perform_ocr(file_path)
@@ -332,9 +381,12 @@ class ImageDocumentParser:
 image_parser = ImageDocumentParser()
 
 # 检查功能可用性
-IMAGE_PARSER_AVAILABLE = PADDLEOCR_AVAILABLE and image_parser.ocr_engine is not None
+# - PaddleOCR: 需要成功初始化引擎
+# - Tesseract: 只要 pytesseract 可用即可
+IMAGE_PARSER_AVAILABLE = (PADDLEOCR_AVAILABLE and image_parser.ocr_engine is not None) or TESSERACT_AVAILABLE
 
 if IMAGE_PARSER_AVAILABLE:
-    print("[图像解析器] 图像文档处理功能已就绪")
+    backend = "PaddleOCR" if (PADDLEOCR_AVAILABLE and image_parser.ocr_engine is not None) else "Tesseract"
+    print(f"[图像解析器] 图像文档处理功能已就绪 (backend={backend})")
 else:
-    print("[图像解析器] 图像文档处理功能不可用")
+    print("[图像解析器] 图像文档处理功能不可用（PaddleOCR/Tesseract 均不可用）")
