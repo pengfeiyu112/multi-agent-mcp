@@ -1,0 +1,6 @@
+{
+  "embedding_model": "text-embedding-v4",
+  "embedding_dimension": 1024,
+  "total_chunks": 4,
+  "use_tfidf_fallback": false
+}

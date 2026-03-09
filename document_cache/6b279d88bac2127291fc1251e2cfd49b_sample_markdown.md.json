@@ -1,0 +1,11 @@
+{
+  "file_path": "E:\\Java-learn\\mcp-project\\test_documents\\sample_markdown.md",
+  "file_type": "Markdown Document (.md)",
+  "text_content": "# MCP文档处理系统测试\n\n## 项目概述\n\n这是一个基于**MCP协议**的文档处理系统测试文档。\n\n### 主要功能\n\n1. **文档解析**\n   - Word文档 (.docx, .doc)\n   - Excel表格 (.xlsx, .xls)\n   - PDF文件 (.pdf)\n   - PowerPoint演示文稿 (.pptx)\n   - Markdown文件 (.md)\n   - 纯文本文件 (.txt)\n\n2. **数据处理**\n   - 文本内容提取\n   - 表格数据结构化\n   - 元数据获取\n\n### 技术特点\n\n- 异步处理\n- 多格式支持\n- 批量处理\n- 错误处理\n\n### 代码示例\n\n```python\n# 文档解析示例\nparser = DocumentParser()\ncontent = await parser.parse_document(\"document.docx\")\nprint(content.get_summary())\n```\n\n### 测试数据\n\n| 格式 | 支持程度 | 备注 |\n|------|----------|------|\n| .docx | 完全支持 | 包含文本和表格 |\n| .pdf | 基础支持 | 依赖文本层质量 |\n| .xlsx | 完全支持 | 多工作表支持 |\n\n### 链接\n\n- [项目文档](https://example.com)\n- [GitHub仓库](https://github.com/example)\n\n---\n\n**测试完成时间**: 2025年8月11日  \n**版本**: v1.0.0\n",
+  "tables": [],
+  "slides": [],
+  "images": [],
+  "metadata": {
+    "file_size": 1055
+  }
+}

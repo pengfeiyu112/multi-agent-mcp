@@ -1,0 +1,37 @@
+{
+  "file_path": "E:\\Java-learn\\mcp-project\\test_documents\\sample_powerpoint.pptx",
+  "file_type": "PowerPoint Presentation (.pptx)",
+  "text_content": "幻灯片 1:\nMCP文档处理系统\nPowerPoint解析功能测试\n2025年8月11日\n\n\n幻灯片 2:\n项目概述\n本项目是基于MCP协议的文档处理系统\n支持多种文档格式的解析和处理\n包括Word、Excel、PDF、PowerPoint等格式\n\n\n幻灯片 3:\n主要功能\n• 文档内容提取\n• 表格数据结构化\n• 元数据获取\n• 批量处理支持\n• 异步处理架构\n\n\n幻灯片 4:\n技术架构\nMCP协议通信\nPython异步编程\n多格式文档解析库\nJSON数据交换\n模块化设计\n\n\n幻灯片 5:\n测试结果\n✅ 文本文档解析 - 完成\n✅ Excel表格解析 - 完成\n✅ Word文档解析 - 完成\n✅ Markdown解析 - 完成\n🔄 PDF解析 - 进行中\n🔄 PowerPoint解析 - 进行中\n\n\n",
+  "tables": [],
+  "slides": [
+    {
+      "slide_number": 1,
+      "text": "MCP文档处理系统\nPowerPoint解析功能测试\n2025年8月11日\n",
+      "layout": "Unknown"
+    },
+    {
+      "slide_number": 2,
+      "text": "项目概述\n本项目是基于MCP协议的文档处理系统\n支持多种文档格式的解析和处理\n包括Word、Excel、PDF、PowerPoint等格式\n",
+      "layout": "Unknown"
+    },
+    {
+      "slide_number": 3,
+      "text": "主要功能\n• 文档内容提取\n• 表格数据结构化\n• 元数据获取\n• 批量处理支持\n• 异步处理架构\n",
+      "layout": "Unknown"
+    },
+    {
+      "slide_number": 4,
+      "text": "技术架构\nMCP协议通信\nPython异步编程\n多格式文档解析库\nJSON数据交换\n模块化设计\n",
+      "layout": "Unknown"
+    },
+    {
+      "slide_number": 5,
+      "text": "测试结果\n✅ 文本文档解析 - 完成\n✅ Excel表格解析 - 完成\n✅ Word文档解析 - 完成\n✅ Markdown解析 - 完成\n🔄 PDF解析 - 进行中\n🔄 PowerPoint解析 - 进行中\n",
+      "layout": "Unknown"
+    }
+  ],
+  "images": [],
+  "metadata": {
+    "total_slides": 5
+  }
+}

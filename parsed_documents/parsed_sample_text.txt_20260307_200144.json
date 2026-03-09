@@ -1,0 +1,13 @@
+{
+  "file_path": "test_documents/sample_text.txt",
+  "file_type": "Text Document (.txt)",
+  "text_content": "这是一个测试文本文档\n\n# 文档处理系统测试\n\n本文档用于测试MCP文档处理系统的文本文件解析功能。\n\n## 测试内容包括：\n\n1. 中文文本处理\n2. 英文文本处理 (English text processing)\n3. 数字和符号：123456, @#$%^&*()\n4. 特殊字符：©®™€£¥\n\n## 多行文本测试\n\n这是第一段文本。\n这是第二段文本。\n\n这是第三段文本，包含一些特殊内容：\n- 列表项目1\n- 列表项目2\n- 列表项目3\n\n## 结论\n\n文本文档解析测试完成。\n测试时间：2025年8月11日\n",
+  "tables": [],
+  "slides": [],
+  "images": [],
+  "metadata": {
+    "file_size": 555,
+    "file_mtime": 1772769406.579132,
+    "file_path": "/home/pfy/.openclaw/workspace/mcp-project-upgraded/test_documents/sample_text.txt"
+  }
+}

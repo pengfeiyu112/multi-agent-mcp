@@ -1,0 +1,17 @@
+# Core dependencies
+anthropic==0.64.0
+python-dotenv==1.1.1
+
+# MCP (Model Context Protocol) support
+mcp
+
+# ArXiv integration
+arxiv==2.2.0
+
+# Additional utilities for enhanced features
+typing-extensions
+asyncio-compat
+
+# Development and testing (optional)
+pytest
+pytest-asyncio

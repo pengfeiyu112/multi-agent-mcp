@@ -1,0 +1,54 @@
+{
+  "file_path": "test_documents/sample_word.docx",
+  "file_type": "Word Document (.docx)",
+  "text_content": "MCP文档处理系统测试报告\n1. 项目概述\n本项目是一个基于MCP协议的文档处理系统，支持多种文档格式的解析和处理。主要功能包括文档解析、内容提取、数据结构化等。\n2. 支持的文档格式\nWord文档 (.docx, .doc)\nExcel表格 (.xlsx, .xls)\nPDF文件 (.pdf)\nPowerPoint演示文稿 (.pptx)\nMarkdown文件 (.md)\n纯文本文件 (.txt)\n3. 测试数据\n4. 测试结论\n所有支持的文档格式均能正常解析，系统运行稳定。\n附录：技术细节\n本系统采用异步处理架构，能够高效处理大量文档。\n核心技术栈包括：\nPython 3.11\nMCP协议\n异步编程 (asyncio)\n多格式文档解析库",
+  "tables": [
+    {
+      "data": [
+        {
+          "文档类型": "Word文档",
+          "文件大小": "125KB",
+          "处理时间": "0.5秒",
+          "状态": "成功"
+        },
+        {
+          "文档类型": "Excel表格",
+          "文件大小": "89KB",
+          "处理时间": "0.3秒",
+          "状态": "成功"
+        },
+        {
+          "文档类型": "PDF文件",
+          "文件大小": "256KB",
+          "处理时间": "1.2秒",
+          "状态": "成功"
+        },
+        {
+          "文档类型": "文本文件",
+          "文件大小": "12KB",
+          "处理时间": "0.1秒",
+          "状态": "成功"
+        }
+      ],
+      "columns": [
+        "文档类型",
+        "文件大小",
+        "处理时间",
+        "状态"
+      ],
+      "shape": [
+        4,
+        4
+      ]
+    }
+  ],
+  "slides": [],
+  "images": [],
+  "metadata": {
+    "paragraphs_count": 21,
+    "tables_count": 1,
+    "file_mtime": 1754888748.275459,
+    "file_size": 37467,
+    "file_path": "E:\\Java-learn\\mcp-project\\test_documents\\sample_word.docx"
+  }
+}

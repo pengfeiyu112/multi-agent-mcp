@@ -1,0 +1,57 @@
+{
+  "folder_path": "E:\\Java-learn\\mcp-project\\test_documents",
+  "timestamp": "20250811_192255",
+  "total_files": 8,
+  "success_count": 8,
+  "error_count": 0,
+  "results": [
+    {
+      "file": "sample_text.txt",
+      "status": "success",
+      "summary": "文件类型: Text Document (.txt)\n文字统计: 33 词, 261 字符 (含中文 133 字)\n表格数量: 0\n图片数量: 0\n文件大小: 555 字节 (0.5 KB)\n",
+      "processing_order": 1
+    },
+    {
+      "file": "sample_markdown.md",
+      "status": "success",
+      "summary": "文件类型: Markdown Document (.md)\n文字统计: 103 词, 709 字符 (含中文 172 字)\n表格数量: 0\n图片数量: 0\n文件大小: 1,055 字节 (1.0 KB)\n",
+      "processing_order": 2
+    },
+    {
+      "file": "sample_excel.xlsx",
+      "status": "success",
+      "summary": "文件类型: Excel Spreadsheet (.xlsx)\n文字统计: 31 词, 138 字符 (含中文 63 字)\n表格数量: 2\n图片数量: 0\n",
+      "processing_order": 3
+    },
+    {
+      "file": "sample_word.docx",
+      "status": "success",
+      "summary": "文件类型: Word Document (.docx)\n文字统计: 34 词, 324 字符 (含中文 166 字)\n表格数量: 1\n图片数量: 0\n",
+      "processing_order": 4
+    },
+    {
+      "file": "test.docx",
+      "status": "success",
+      "summary": "文件类型: Word Document (.docx)\n文字统计: 149 词, 5214 字符 (含中文 4190 字)\n表格数量: 0\n图片数量: 0\n",
+      "processing_order": 5
+    },
+    {
+      "file": "专利.docx",
+      "status": "success",
+      "summary": "文件类型: Word Document (.docx)\n文字统计: 149 词, 5214 字符 (含中文 4190 字)\n表格数量: 0\n图片数量: 0\n",
+      "processing_order": 6
+    },
+    {
+      "file": "sample_pdf.pdf",
+      "status": "success",
+      "summary": "文件类型: PDF Document (.pdf) - Enhanced\n文字统计: 41 词, 312 字符 (含中文 2 字)\n表格数量: 1\n图片数量: 0\n",
+      "processing_order": 7
+    },
+    {
+      "file": "sample_powerpoint.pptx",
+      "status": "success",
+      "summary": "文件类型: PowerPoint Presentation (.pptx)\n文字统计: 59 词, 356 字符 (含中文 169 字)\n表格数量: 0\n图片数量: 0\n幻灯片数量: 5\n",
+      "processing_order": 8
+    }
+  ]
+}
