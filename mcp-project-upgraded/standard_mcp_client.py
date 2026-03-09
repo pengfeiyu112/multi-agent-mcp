@@ -581,8 +581,17 @@ class StandardMCPDocumentClient:
                 messages=final_messages,
                 max_tokens=2000
             )
-            
-            return final_response.choices[0].message.content
+
+            answer_text = final_response.choices[0].message.content
+
+            # 为了可观测性/测试稳定性：在返回内容里带上“处理了哪个文档”的标记
+            if document_ref:
+                return (
+                    f"📄 处理文档: {document_ref}\n\n"
+                    f"{answer_text}"
+                )
+
+            return answer_text
             
         except Exception as e:
             return f"❌ 处理请求时出错: {str(e)}"
@@ -674,29 +683,52 @@ class StandardMCPDocumentClient:
                     print(f"  ❌ 处理失败: {e}")
                     document_results[doc] = {"error": str(e)}
 
+            # 如果存在解析/读取失败，直接给出可解释的结果，避免LLM基于缺失内容“猜测”
+            failed_docs = []
+            for doc, results in document_results.items():
+                parse_text = results.get("parse", "") if isinstance(results, dict) else ""
+                content_text = results.get("content", "") if isinstance(results, dict) else ""
+
+                # parse_document / ask_document 约定：错误以 "[错误]" 开头
+                if isinstance(parse_text, str) and parse_text.strip().startswith("[错误]"):
+                    failed_docs.append((doc, parse_text.strip()))
+                elif isinstance(content_text, str) and content_text.strip().startswith("[错误]"):
+                    failed_docs.append((doc, content_text.strip()))
+                elif "不支持的文件格式" in str(parse_text) or "不支持的文件格式" in str(content_text):
+                    failed_docs.append((doc, str(parse_text) or str(content_text)))
+
+            if failed_docs:
+                lines = ["📚 处理多文档请求", "", "## 多文档对比分析结果", "", f"用户需求：{question}", "", "以下文档无法解析，无法完成可靠的关系/对比分析："]
+                for doc, err in failed_docs:
+                    lines.append(f"- {doc}: {err}")
+                lines.append("\n建议：安装/启用图像OCR（PaddleOCR），或将图片转为可复制文本/PDF 后再试。")
+                return "\n".join(lines)
+
             # 基于所有文档结果进行智能分析
             print(f"🧠 智能分析中...")
 
             # 构建分析上下文（基于文档内容，不缓存LLM分析）
             analysis_context = []
             for doc, results in document_results.items():
-                if "error" not in results:
-                    cached_status = "（使用解析缓存）" if results.get('cached', False) else "（新解析）"
-                    analysis_context.append(f"文档 {doc}{cached_status}:\n内容: {results.get('content', '无法获取内容')}")
-                else:
-                    analysis_context.append(f"文档 {doc}: 处理失败 - {results['error']}")
+                cached_status = "（使用解析缓存）" if results.get('cached', False) else "（新解析）"
+                analysis_context.append(
+                    f"文档 {doc}{cached_status}:\n内容: {results.get('content', '无法获取内容')}"
+                )
 
-            # LLM进行多文档智能分析
+            # LLM进行多文档智能分析（禁止在信息不足时臆测）
             analysis_response = self.llm_client.chat.completions.create(
                 model=self.model or "qwen-plus",
                 messages=[
                     {
                         "role": "system",
-                        "content": f"你是一个智能文档分析专家。用户提供了多个文档：{documents}，用户需求是：{question}。请基于以下文档分析结果，根据用户的具体需求进行相应的分析处理（可能是对比、综合、关系分析、信息提取、内容整合等）。"
+                        "content": (
+                            f"你是一个严谨的多文档分析专家。用户提供了多个文档：{documents}，用户需求是：{question}。"
+                            "你必须只基于给定的文档内容进行分析；如果文档内容不足以支撑结论，请明确说明不确定/缺失的信息，并提出补充材料建议。"
+                        )
                     },
                     {
                         "role": "user",
-                        "content": f"文档分析结果：\n\n{chr(10).join(analysis_context)}\n\n用户需求：{question}"
+                        "content": f"文档内容（可能含摘要/提取结果）：\n\n{chr(10).join(analysis_context)}\n\n用户需求：{question}"
                     }
                 ],
                 max_tokens=2000
@@ -704,7 +736,13 @@ class StandardMCPDocumentClient:
 
             final_response = analysis_response.choices[0].message.content
 
-            return f"### 多文档智能分析结果\n\n**处理的文档**: {', '.join(documents)}\n**用户需求**: {question}\n\n{final_response}"
+            return (
+                f"📚 处理多文档请求\n\n"
+                f"## 多文档对比分析结果\n\n"
+                f"处理的文档: {', '.join(documents)}\n"
+                f"用户需求: {question}\n\n"
+                f"{final_response}"
+            )
 
         except Exception as e:
             print(f"❌ 多文档处理失败: {e}")
