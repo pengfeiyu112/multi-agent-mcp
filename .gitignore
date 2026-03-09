@@ -1,11 +1,28 @@
-# 忽略所有日志文件
-*.log
-logs/
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
 
-# 忽略系统或环境配置文件（如果有）
+# Virtual env
+.venv/
+venv/
+
+# Environment / secrets
 .env
-config.json
 
-# 忽略可能产生的临时文件
+# Runtime data / caches
+analysis_reports/
+parsed_documents/
+document_cache/
+enhanced_vector_db/
+adaptive_vector_db/
+vector_db/
+qdrant_data/
+data/
+*.log
+
+# OS / editor
 .DS_Store
-node_modules/
+.vscode/
+.idea/
