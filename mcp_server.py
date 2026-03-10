@@ -437,9 +437,16 @@ async def batch_parse_documents(folder_path: str, file_pattern: str = "*") -> st
                 content = await parser.parse_document(file_path)
                 results.append({
                     'file': file_name,
+                    'file_path': file_path,
                     'status': 'success',
                     'summary': content.get_summary(),
-                    'processing_order': i
+                    'processing_order': i,
+                    'content': {
+                        'text_content': content.text_content,
+                        'file_type': content.file_type,
+                        'tables_count': len(content.tables) if content.tables else 0,
+                        'metadata': content.metadata,
+                    }
                 })
                 success_count += 1
 
@@ -501,13 +508,14 @@ async def batch_parse_documents(folder_path: str, file_pattern: str = "*") -> st
                 for res in results:
                     if res['status'] == 'success' and 'content' in res:
                         try:
+                            content_payload = res['content']
                             chunks_added = await vector_store.add_document(
                                 file_path=res['file_path'],
-                                content=res['content'].text_content,
+                                content=content_payload.get('text_content', ''),
                                 metadata={
-                                    'file_type': res['content'].file_type,
-                                    'tables_count': len(res['content'].tables),
-                                    'file_size': res['content'].metadata.get('file_size', 0),
+                                    'file_type': content_payload.get('file_type'),
+                                    'tables_count': content_payload.get('tables_count', 0),
+                                    'file_size': content_payload.get('metadata', {}).get('file_size', 0),
                                     'batch_processed': True,
                                     'batch_time': timestamp,
                                     'source': 'batch_parse'

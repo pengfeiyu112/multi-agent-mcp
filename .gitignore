@@ -8,21 +8,27 @@ __pycache__/
 .venv/
 venv/
 
-# Environment / secrets
+# Secrets / env overrides
 .env
 
-# Runtime data / caches
+# Local data / caches / generated content
 analysis_reports/
 parsed_documents/
 document_cache/
+batch_results/
 enhanced_vector_db/
 adaptive_vector_db/
 vector_db/
 qdrant_data/
+artifacts/
+
+# LangGraph / agent runtime state
 data/
-*.log
 
 # OS / editor
 .DS_Store
 .vscode/
 .idea/
+
+# Logs
+*.log

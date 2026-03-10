@@ -1,28 +1,15 @@
 """Multi-agent (Planner/Executor/Verifier) LangGraph workflow over MCP tools.
 
-This module implements a *real* multi-agent collaboration pattern:
-- PlannerAgent: generates an explicit tool-use plan (protocol: intent + steps)
-- ExecutorAgent: executes the plan by calling MCP tools, then drafts answer + citations
-- VerifierAgent: audits grounding (citations/tool-trace) and requests revision if needed
-
-Key point vs. "multi-role in one agent": each role has its own prompt + its own LLM instance
-(and Executor has tool permission; Planner/Verifier do not).
-
-Run:
-  # 1) start MCP server (HTTP)
-  fastmcp run mcp_server.py -t http -p 8010 --path /mcp/
-
-  # 2) run multi-agent CLI
-  python -m agent_app.multi_agent_system
-
-Env:
-- MCP_SERVER_URL (default http://127.0.0.1:8010/mcp/)
-- MODEL (default gpt-4o-mini or your OpenAI-compatible model)
-- OPENAI_BASE_URL / BASE_URL, OPENAI_API_KEY / DASHSCOPE_API_KEY
+This module is the "production-demo" path for the project:
+- MCP provides protocol-native tools/resources/prompts
+- LangGraph provides stateful and resumable execution
+- Planner / Executor / Verifier provide a real multi-agent collaboration loop
+- SQLite memory + artifact persistence make runs inspectable instead of ephemeral
 """
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import json
 import os
@@ -36,22 +23,15 @@ load_dotenv()
 MCP_SERVER_URL = os.getenv("MCP_SERVER_URL", "http://127.0.0.1:8010/mcp/")
 MEMORY_DB_PATH = os.getenv("MEMORY_DB_PATH", "./data/memory.sqlite3")
 
-
-def _normalize_mcp_url(url: str) -> str:
-    """Ensure MCP server URL ends with /mcp/ for Streamable HTTP transport."""
-    u = url.strip()
-    if u.endswith("/mcp"):
-        u += "/"
-    if not u.endswith("/mcp/"):
-        u = u.rstrip("/") + "/mcp/"
-    return u
-
-
-# ----- Long-term memory -----
 from .memory_store import SqliteMemoryStore
+from .observability import build_run_payload, get_logger, save_run_artifact
+from .workflow_utils import (
+    citations_have_grounding,
+    derive_citations_from_tool_trace,
+    extract_file_path,
+    merge_citations,
+)
 
-
-# ----- LangChain / LangGraph -----
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
@@ -62,12 +42,11 @@ except Exception:  # pragma: no cover
     from langgraph.checkpoint.memory import MemorySaver  # type: ignore
 
 from langgraph.graph import END, StateGraph
-
-# MCP adapters
 from langchain_mcp_adapters.client import MultiServerMCPClient
 
+logger = get_logger("multi_agent_system")
 
-# ----- Protocol schemas (agent-to-agent contract) -----
+
 class PlanStep(BaseModel):
     tool: str = Field(..., description="MCP tool name")
     args: dict[str, Any] = Field(default_factory=dict)
@@ -99,25 +78,27 @@ class VerifierOutput(BaseModel):
 class MAState(TypedDict, total=False):
     user_id: str
     user_question: str
-
     plan: dict[str, Any]
     tool_trace: list[dict[str, Any]]
-
     answer_draft: str
     citations: list[dict[str, Any]]
-
     verifier_feedback: str
     needs_revision: bool
     iterations: int
     max_iterations: int
+    run_artifact_path: str
+
+
+def _normalize_mcp_url(url: str) -> str:
+    u = url.strip()
+    if u.endswith("/mcp"):
+        u += "/"
+    if not u.endswith("/mcp/"):
+        u = u.rstrip("/") + "/mcp/"
+    return u
 
 
 def _build_llm(model: Optional[str] = None, temperature: float = 0.2) -> ChatOpenAI:
-    """OpenAI-compatible chat model.
-
-    - For DashScope compatible-mode: set BASE_URL + DASHSCOPE_API_KEY in env.
-    - For OpenAI: set OPENAI_API_KEY.
-    """
     base_url = os.getenv("OPENAI_BASE_URL") or os.getenv("BASE_URL")
     model = model or os.getenv("MODEL", "gpt-4o-mini")
 
@@ -133,7 +114,6 @@ def _build_llm(model: Optional[str] = None, temperature: float = 0.2) -> ChatOpe
     kwargs: dict[str, Any] = {"model": model, "temperature": temperature}
     if base_url:
         kwargs["base_url"] = base_url
-
     return ChatOpenAI(**kwargs)
 
 
@@ -141,10 +121,10 @@ def _planner_prompt() -> str:
     return (
         "You are PlannerAgent. Produce a concise tool-use plan for an MCP document agent. "
         "You DO NOT call tools. Output a structured plan (intent + steps). "
-        "Prefer: parse_document -> (optional analyze_document/get_document_info) -> ask_document. "
-        "If the user did not provide a file_path but the task needs a document, include a first step tool='ask_user' "
-        "with args {question: ...}. "
-        "Available tools include parse_document, ask_document, analyze_document, list_supported_formats, get_document_info, load_document_to_vector_db."
+        "Prefer parse_document before analyze_document/ask_document when the file has not yet been loaded. "
+        "If the user did not provide a file_path but the task clearly needs a document, include a first step tool='ask_user' "
+        "with args {question: ...}. Available tools include parse_document, ask_document, analyze_document, "
+        "list_supported_formats, get_document_info, load_document_to_vector_db, get_vector_db_stats."
     )
 
 
@@ -152,15 +132,18 @@ def _executor_prompt() -> str:
     return (
         "You are ExecutorAgent. Follow the plan and call MCP tools as needed. "
         "Do NOT invent document contents; rely on tool results. "
-        "Return structured output: answer_draft + citations."
+        "If verifier_feedback is present, explicitly address it. "
+        "Return structured output: answer_draft + citations. "
+        "When evidence is only file-level, be honest and avoid over-claiming chunk-level grounding."
     )
 
 
 def _verifier_prompt() -> str:
     return (
-        "You are VerifierAgent. Audit grounding and completeness. "
-        "A citation is considered valid if it at least contains a non-empty file_path (chunk_id is optional). "
-        "If citations are empty (or all file_path are empty) for a factual answer, set passed=false and request retry/more info."
+        "You are VerifierAgent. Audit grounding, completeness, and tool/answer consistency. "
+        "A citation is considered valid if it contains a non-empty file_path or chunk_id. "
+        "Fail the answer if: citations are empty for factual claims; tool errors are ignored; or the answer goes beyond the tool evidence. "
+        "When failing, produce actionable feedback that says whether retrieval, planning, or answer synthesis should be retried."
     )
 
 
@@ -174,33 +157,30 @@ async def build_multi_agent_graph():
     memory = SqliteMemoryStore(MEMORY_DB_PATH)
 
     mcp_url = _normalize_mcp_url(MCP_SERVER_URL)
-    mcp_client = MultiServerMCPClient(
-        connections={
-            "doc": {
-                "transport": "http",
-                "url": mcp_url,
-            },
-        }
-    )
+    logger.info("Connecting multi-agent graph to MCP server: %s", mcp_url)
+    mcp_client = MultiServerMCPClient(connections={"doc": {"transport": "http", "url": mcp_url}})
 
-    # tools are loaded once; Executor will call them.
     tools = await mcp_client.get_tools()
     tool_map = {t.name: t for t in tools}
+    logger.info("Loaded %s MCP tools for multi-agent execution", len(tool_map))
 
     planner_llm = _build_llm(temperature=0.1).with_structured_output(ToolPlan)
     executor_llm = _build_llm(temperature=0.2).with_structured_output(ExecutorOutput)
     verifier_llm = _build_llm(temperature=0.0).with_structured_output(VerifierOutput)
-
-    # Soft time budget: keep demo snappy
     agent_timeout_s = float(os.getenv("AGENT_TIMEOUT_S", "30"))
 
     def recall_memory(state: MAState) -> MAState:
         user_id = state.get("user_id", "demo_user")
-        recents = memory.recent(namespace=user_id, limit=10)
-        if recents:
-            # put memory into plan context implicitly via verifier_feedback (lightweight & serializable)
-            mem_text = "\n".join([f"- {m.key}: {m.value}" for m in recents])
+        user_question = state.get("user_question", "")
+        memory_hits = []
+        if user_question:
+            memory_hits.extend(memory.search(namespace=user_id, query=user_question, limit=5))
+        if not memory_hits:
+            memory_hits = memory.recent(namespace=user_id, limit=5, source="user_state")
+        if memory_hits:
+            mem_text = "\n".join([f"- [{m.value_type}] {m.key}: {m.value}" for m in memory_hits])
             state["verifier_feedback"] = (state.get("verifier_feedback", "") + "\n[memory]\n" + mem_text).strip()
+            logger.info("Recovered %s relevant memory items", len(memory_hits))
         return state
 
     def plan_step(state: MAState) -> MAState:
@@ -209,33 +189,35 @@ async def build_multi_agent_graph():
         try:
             plan: ToolPlan = planner_llm.invoke(msgs, config={"timeout": agent_timeout_s})
             state["plan"] = plan.model_dump()
-        except Exception:
+            logger.info("Planner produced %s steps", len(plan.steps))
+        except Exception as exc:
+            logger.warning("Planner fallback triggered: %s", exc)
+            fallback_path = extract_file_path(q)
+            fallback_args = {"question": q}
+            if fallback_path:
+                fallback_args["file_path"] = fallback_path
             state["plan"] = ToolPlan(
                 intent="answer",
-                steps=[PlanStep(tool="ask_document", args={"question": q}, reason="fallback")],
+                steps=[PlanStep(tool="ask_document", args=fallback_args, reason="planner_fallback")],
             ).model_dump()
         return state
-
-    def _extract_file_path(user_question: str) -> Optional[str]:
-        import re
-
-        m = re.search(r"([~\w\-./\\]+\.(?:txt|md|pdf|docx|pptx|xlsx|csv|json))", user_question)
-        if not m:
-            return None
-        return m.group(1).replace("\\\\", "/")
 
     async def _execute_tool(name: str, args: dict[str, Any]) -> str:
         tool = tool_map.get(name)
         if not tool:
             return f"[tool_error] Unknown tool: {name}"
         try:
+            logger.info("Calling tool=%s args=%s", name, json.dumps(args, ensure_ascii=False))
             if hasattr(tool, "ainvoke"):
                 res = await tool.ainvoke(args)
             else:
                 res = tool.invoke(args)
-            return str(res)
-        except Exception as e:
-            return f"[tool_error] {type(e).__name__}: {e}"
+            output = str(res)
+            logger.info("Tool=%s completed (%s chars)", name, len(output))
+            return output
+        except Exception as exc:
+            logger.exception("Tool=%s failed", name)
+            return f"[tool_error] {type(exc).__name__}: {exc}"
 
     async def execute_step(state: MAState) -> MAState:
         state["iterations"] = int(state.get("iterations", 0)) + 1
@@ -243,11 +225,9 @@ async def build_multi_agent_graph():
 
         plan = state.get("plan") or ToolPlan(intent="answer", steps=[]).model_dump()
         steps = plan.get("steps") or []
-
         verifier_feedback = state.get("verifier_feedback")
-        inferred_path = _extract_file_path(str(state.get("user_question", "")))
+        inferred_path = extract_file_path(str(state.get("user_question", "")))
 
-        # Tool execution (async)
         for s in steps:
             tool_name = str(s.get("tool") or "")
             args = dict(s.get("args") or {})
@@ -255,9 +235,9 @@ async def build_multi_agent_graph():
             if tool_name == "ask_user":
                 state["verifier_feedback"] = str(args.get("question") or "Please provide file_path.")
                 state["needs_revision"] = True
+                logger.info("Planner requested additional user input")
                 return state
 
-            # Fill common args
             if inferred_path and "file_path" not in args and tool_name in {
                 "parse_document",
                 "analyze_document",
@@ -267,14 +247,12 @@ async def build_multi_agent_graph():
             }:
                 args["file_path"] = inferred_path
 
-            if tool_name == "ask_document" and "question" not in args:
-                if "query" in args and isinstance(args["query"], str):
-                    args["question"] = args.pop("query")
+            if tool_name == "ask_document" and "question" not in args and isinstance(args.get("query"), str):
+                args["question"] = args.pop("query")
 
             out = await _execute_tool(tool_name, args)
             state["tool_trace"].append({"tool": tool_name, "args": args, "output": out})
 
-        # LLM drafts final answer from tool_trace
         exec_context = {
             "question": state["user_question"],
             "plan": plan,
@@ -289,45 +267,31 @@ async def build_multi_agent_graph():
         try:
             eo: ExecutorOutput = executor_llm.invoke(msgs, config={"timeout": agent_timeout_s})
             state["answer_draft"] = eo.answer_draft
-            citations = [c.model_dump() for c in (eo.citations or [])]
-
-            # If model didn't populate citations, best-effort derive from tool trace
-            if not citations or all((not c.get("file_path") and not c.get("chunk_id") and c.get("chunk_index") is None) for c in citations):
-                # infer file path from question or tool args
-                inferred = _extract_file_path(str(state.get("user_question", "")))
-                # also try tool args
-                if not inferred:
-                    for t in reversed(state.get("tool_trace") or []):
-                        fp = (t.get("args") or {}).get("file_path")
-                        if isinstance(fp, str) and fp:
-                            inferred = fp
-                            break
-                citations = [{"file_path": inferred, "chunk_index": None, "chunk_id": None, "note": "derived_from_tool_trace"}]
-
-            state["citations"] = citations
-        except Exception as e:
+            model_citations = [c.model_dump() for c in (eo.citations or [])]
+            derived_citations = derive_citations_from_tool_trace(
+                user_question=str(state.get("user_question", "")),
+                tool_trace=state.get("tool_trace") or [],
+            )
+            state["citations"] = merge_citations(model_citations, derived_citations)
+            logger.info("Executor produced answer with %s citations", len(state["citations"]))
+        except Exception as exc:
+            logger.exception("Executor structured output failed")
             fallback_llm = _build_llm(temperature=0.2)
             msg = fallback_llm.invoke(msgs, config={"timeout": agent_timeout_s})
             state["answer_draft"] = getattr(msg, "content", str(msg))
-            state["citations"] = []
+            state["citations"] = derive_citations_from_tool_trace(
+                user_question=str(state.get("user_question", "")),
+                tool_trace=state.get("tool_trace") or [],
+            )
             state["verifier_feedback"] = (
-                state.get("verifier_feedback", "") + f"\n[executor_error] {type(e).__name__}: {e}"
+                state.get("verifier_feedback", "") + f"\n[executor_error] {type(exc).__name__}: {exc}"
             ).strip()
 
-        # Ensure we have at least a minimal citation for grounding
-        cits = state.get("citations") or []
-        if inferred_path and (
-            not cits
-            or all((not c.get("file_path") and not c.get("chunk_id") and c.get("chunk_index") is None) for c in cits)
-        ):
-            state["citations"] = [
-                {
-                    "file_path": inferred_path,
-                    "chunk_index": None,
-                    "chunk_id": None,
-                    "note": "grounding: derived from MCP tool outputs (ask_document/parse_document)",
-                }
-            ]
+        if not citations_have_grounding(state.get("citations")):
+            state["citations"] = derive_citations_from_tool_trace(
+                user_question=str(state.get("user_question", "")),
+                tool_trace=state.get("tool_trace") or [],
+            )
 
         state["plan"] = plan
         return state
@@ -344,33 +308,45 @@ async def build_multi_agent_graph():
             HumanMessage(content=json.dumps(verifier_input, ensure_ascii=False)),
         ]
 
-        # Fast deterministic gating: for this demo, accept at least one citation with non-empty file_path.
         citations = state.get("citations") or []
-        citations_ok = any(isinstance(c, dict) and bool(c.get("file_path")) for c in citations)
-        if citations_ok:
+        tool_errors = [t for t in (state.get("tool_trace") or []) if "[tool_error]" in str(t.get("output") or "")]
+        if citations_have_grounding(citations) and not tool_errors:
             state["needs_revision"] = False
             state["verifier_feedback"] = "OK"
+            logger.info("Verifier accepted the answer")
             return state
 
-        # Otherwise ask VerifierAgent for detailed feedback
         try:
             vo: VerifierOutput = verifier_llm.invoke(msgs, config={"timeout": agent_timeout_s})
-            state["verifier_feedback"] = vo.feedback
-            state["needs_revision"] = not vo.passed
+            state["verifier_feedback"] = vo.feedback or "Verifier requested revision."
+            state["needs_revision"] = (not vo.passed) or bool(tool_errors)
         except Exception:
             state["needs_revision"] = True
-            state["verifier_feedback"] = "Missing citations; retry retrieval or ask for file_path."
-
+            if tool_errors:
+                state["verifier_feedback"] = "Tool execution failed; retry planning or narrow the request."
+            else:
+                state["verifier_feedback"] = "Missing citations; retry retrieval or ask for file_path."
+        logger.info("Verifier decision: needs_revision=%s feedback=%s", state.get("needs_revision"), state.get("verifier_feedback"))
         return state
 
     def write_memory(state: MAState) -> MAState:
         user_id = state.get("user_id", "demo_user")
-        q = state.get("user_question")
+        q = str(state.get("user_question") or "").strip()
+        a = str(state.get("answer_draft") or "").strip()
+        active_document = extract_file_path(q)
         if q:
-            memory.upsert(namespace=user_id, key="last_question", value=str(q))
-        a = state.get("answer_draft")
+            memory.upsert(user_id, "last_question", q, value_type="user_query", source="user_state")
         if a:
-            memory.upsert(namespace=user_id, key="last_answer", value=str(a))
+            memory.upsert(user_id, "last_answer_summary", a[:1000], value_type="answer", source="agent_output")
+        if active_document:
+            memory.upsert(user_id, "active_document", active_document, value_type="document_ref", source="user_state")
+        return state
+
+    def persist_artifact(state: MAState) -> MAState:
+        payload = build_run_payload(state)
+        artifact_path = save_run_artifact(payload)
+        state["run_artifact_path"] = artifact_path
+        logger.info("Saved run artifact: %s", artifact_path)
         return state
 
     def route_after_verify(state: MAState) -> str:
@@ -386,55 +362,70 @@ async def build_multi_agent_graph():
     graph.add_node("executor", execute_step)
     graph.add_node("verifier", verify_step)
     graph.add_node("write_memory", write_memory)
+    graph.add_node("persist_artifact", persist_artifact)
 
     graph.set_entry_point("recall")
     graph.add_edge("recall", "planner")
     graph.add_edge("planner", "executor")
     graph.add_edge("executor", "verifier")
     graph.add_conditional_edges("verifier", route_after_verify, {"revise": "executor", "final": "write_memory"})
-    graph.add_edge("write_memory", END)
+    graph.add_edge("write_memory", "persist_artifact")
+    graph.add_edge("persist_artifact", END)
 
     return graph.compile(checkpointer=checkpointer)
 
 
-async def _run_cli_async():
+async def _run_cli_async(question: str | None = None, print_trace: bool = False):
     app = await build_multi_agent_graph()
-
     user_id = os.getenv("USER_ID", "demo_user")
     thread_id = os.getenv("THREAD_ID", "demo_thread")
 
+    logger.info("Multi-agent system ready. MCP server=%s", _normalize_mcp_url(MCP_SERVER_URL))
     print(f"[Multi-Agent System] MCP server: {_normalize_mcp_url(MCP_SERVER_URL)}")
     print("Type your question. Example: 解析并总结 test_documents/sample_text.txt")
+
+    async def run_once(q: str):
+        state: MAState = {
+            "user_id": user_id,
+            "user_question": q,
+            "iterations": 0,
+            "max_iterations": int(os.getenv("MAX_AGENT_ITERATIONS", "2")),
+            "tool_trace": [],
+        }
+        out: MAState = await app.ainvoke(state, config={"configurable": {"thread_id": thread_id}})
+        if out.get("answer_draft"):
+            print("\n" + str(out["answer_draft"]))
+        if out.get("verifier_feedback") and out.get("needs_revision"):
+            print("\n[verifier_feedback] " + str(out["verifier_feedback"]))
+        if out.get("run_artifact_path"):
+            print(f"\n[artifact] {out['run_artifact_path']}")
+        if print_trace:
+            print("\n[tool_trace]")
+            print(json.dumps(out.get("tool_trace") or [], ensure_ascii=False, indent=2))
+        return out
+
+    if question:
+        await run_once(question)
+        return
 
     while True:
         try:
             q = input("\n> ").strip()
         except EOFError:
-            # when piped input ends
             break
-
         if not q:
             continue
         if q.lower() in {"exit", "quit"}:
             break
-
-        state: MAState = {
-            "user_id": user_id,
-            "user_question": q,
-            "iterations": 0,
-            "max_iterations": 2,
-            "tool_trace": [],
-        }
-        out: MAState = await app.ainvoke(state, config={"configurable": {"thread_id": thread_id}})
-
-        if out.get("answer_draft"):
-            print("\n" + str(out["answer_draft"]))
-        if out.get("verifier_feedback") and out.get("needs_revision"):
-            print("\n[verifier_feedback] " + str(out["verifier_feedback"]))
+        await run_once(q)
 
 
 def run_cli():
-    asyncio.run(_run_cli_async())
+    parser = argparse.ArgumentParser(description="Run the MCP + LangGraph multi-agent workflow")
+    parser.add_argument("question", nargs="?", help="Optional one-shot question")
+    parser.add_argument("--print-trace", action="store_true", help="Print tool trace JSON after the run")
+    args = parser.parse_args()
+    asyncio.run(_run_cli_async(question=args.question, print_trace=args.print_trace))
 
 
 if __name__ == "__main__":

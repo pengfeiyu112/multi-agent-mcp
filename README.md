@@ -1,21 +1,17 @@
 # multi-agent-mcp
 
-基于 **MCP (Model Context Protocol)**、**RAG** 和 **LangGraph** 的智能文档处理项目。
+一个围绕 **MCP + LangGraph + Multi-Agent** 叙事主线构建的智能文档处理项目。
 
-这个项目提供：
-- 多格式文档解析（Word / Excel / PDF / PPT / Markdown / TXT / 图片 OCR）
-- 基于向量检索的文档问答
-- MCP Server / Client 交互
-- LangGraph 驱动的多 Agent / 记忆能力实验
+它将文档解析、分析、问答等能力通过 **MCP** 协议暴露为标准工具层，再基于 **LangGraph** 构建可恢复工作流，并引入 **Planner / Executor / Verifier** 多 Agent 协作机制与 SQLite 长期记忆，使项目从单纯的文档问答原型升级为更可运行、可验证、可展示的实用工具。
 
-## Features
+## Core Highlights
 
-- **MCP 协议接口**：可作为标准 MCP 工具服务使用
-- **RAG 文档问答**：检索增强生成，支持多文档语义问答
-- **多格式解析**：结构化提取文本、表格、元数据
-- **OCR 支持**：图片文档可走 Tesseract fallback
-- **LangGraph 集成**：支持工作流编排与长期记忆扩展
-- **可扩展架构**：解析、检索、问答模块拆分清晰
+- **MCP-native tool layer**: document capabilities are exposed as MCP tools/resources/prompts
+- **LangGraph workflow**: stateful and resumable execution with checkpoint support
+- **Multi-agent loop**: Planner -> Executor -> Verifier
+- **Grounding improvements**: citations, tool trace, verifier feedback, persisted run artifacts
+- **Practical memory**: lightweight SQLite-backed long-term memory
+- **Engineering hardening**: smoke tests, demo docs, structured logs, cleaned repo layout
 
 ## Project Structure
 
@@ -23,11 +19,12 @@
 .
 ├── README.md
 ├── LICENSE
+├── Makefile
 ├── requirements.txt
 ├── .env.example
 ├── mcp_server.py
-├── mcp_client.py
 ├── standard_mcp_client.py
+├── mcp_client.py
 ├── fastmcp_client.py
 ├── agent_base.py
 ├── document_parser.py
@@ -38,90 +35,40 @@
 ├── agent_app/
 ├── docs/
 ├── examples/
-└── tests/
+├── tests/
+└── scripts/
 ```
 
-## Quick Start
+## Recommended Demo Path
 
-### 1. Install
-
+### 1. Start MCP server
 ```bash
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
-pip install -r requirements.txt
+bash scripts/run_server.sh
 ```
 
-### 2. Configure environment variables
-
-Create a `.env` file if you want to enable LLM-backed answering:
-
+### 2. Run the hardened multi-agent flow
 ```bash
-DASHSCOPE_API_KEY=your_dashscope_api_key
-# or
-OPENAI_API_KEY=your_openai_api_key
+bash scripts/run_multi_agent_demo.sh "请解析并总结 examples/test_documents/sample_text.txt"
 ```
 
-### 3. Run the MCP server
-
+### 3. Run smoke tests
 ```bash
-python mcp_server.py
-```
-
-### 4. Run the client
-
-```bash
-python standard_mcp_client.py
-```
-
-## Example Inputs
-
-Sample documents are provided in:
-
-```text
-examples/test_documents/
-```
-
-Example/tutorial code is provided in:
-
-```text
-examples/mcp-practice/
+bash scripts/smoke_test.sh
 ```
 
 ## Docs
 
-Detailed documentation is in:
-
-```text
-docs/
-```
-
-Notable files:
+- `docs/architecture.md`
+- `docs/demo.md`
+- `docs/evaluation.md`
 - `docs/TROUBLESHOOTING.md`
-- `docs/PROJECT_STRUCTURE_CN.md`
-- `docs/CHANGELOG.md`
-- `docs/USER_GUIDE.md`
-- `docs/TECHNICAL_DOCS.md`
-
-## Tests
-
-Test scripts are in:
-
-```text
-tests/
-```
-
-You can run individual test files directly, for example:
-
-```bash
-python tests/test_multi_document_support.py
-```
 
 ## Notes
 
-This repository is cleaned for presentation and review:
-- removed local caches and generated artifacts
-- removed local editor/runtime history
-- kept source code, examples, tests, and project docs
+This public repo is intentionally curated for interview/review use:
+- removed local caches, generated outputs, and editor history
+- preserved source code, examples, tests, and key project docs
+- emphasized architecture, observability, and demo readiness
 
 ## License
 
